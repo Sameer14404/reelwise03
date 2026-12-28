@@ -1,0 +1,157 @@
+import 'dotenv/config';
+import dns from 'node:dns';
+import { readFile } from 'node:fs/promises';
+import { parsePlan, type Plan } from './contracts/plan';
+import { generate } from './pipeline/generate';
+import { hashOf, newRunId, Run, type Manifest } from './pipeline/run-store';
+import { GeminiPlanner } from './providers/planner';
+import { ElevenLabsSpeech, MacSaySpeech, type SpeechProvider } from './providers/speech';
+
+// Node 18 resolves "localhost" to IPv6 first; Remotion's local asset server listens on IPv4.
+dns.setDefaultResultOrder('ipv4first');
+
+const HELP = `
+Reelwise pipeline (Phase 1)
+
+  npm run pipeline -- fixture
+      Offline test: example plan + free macOS voice -> MP4. No API keys.
+
+  npm run pipeline -- plan --topic "How binary search works" [--audience "..."] [--notes file.md]
+      Gemini writes a plan into a new run. Review runs/<id>/plan.json.
+
+  npm run pipeline -- approve --run <id>
+      Approve the current plan.json (records its hash).
+
+  npm run pipeline -- generate --run <id> [--speech elevenlabs|say]
+      Voice -> timing -> render -> checks. Default speech: elevenlabs if a key is set, else say.
+
+  npm run pipeline -- status --run <id>
+`;
+
+function args(argv: string[]) {
+  const [command, ...rest] = argv;
+  const flags: Record<string, string> = {};
+  for (let i = 0; i < rest.length; i++) {
+    const a = rest[i]!;
+    if (a.startsWith('--')) {
+      flags[a.slice(2)] = rest[i + 1] && !rest[i + 1]!.startsWith('--') ? rest[++i]! : 'true';
+    }
+  }
+  return { command, flags };
+}
+
+function need(name: string): string {
+  const v = process.env[name]?.trim();
+  if (!v) throw new Error(`${name} is not set. Copy .env.example to .env and fill it in.`);
+  return v;
+}
+
+function speechProvider(choice: string | undefined): SpeechProvider {
+  const pick = choice ?? (process.env.ELEVENLABS_API_KEY ? 'elevenlabs' : 'say');
+  if (pick === 'say') return new MacSaySpeech(process.env.SAY_VOICE?.trim() || undefined);
+  if (pick === 'elevenlabs') {
+    return new ElevenLabsSpeech(
+      need('ELEVENLABS_API_KEY'),
+      need('ELEVENLABS_VOICE_ID'),
+      process.env.ELEVENLABS_MODEL?.trim() || 'eleven_multilingual_v2',
+    );
+  }
+  throw new Error(`unknown --speech "${pick}" (use elevenlabs or say)`);
+}
+
+async function createRun(plan: Plan, source: Manifest['source'], topic?: string): Promise<Run> {
+  const run = new Run(newRunId());
+  await run.init();
+  const now = new Date().toISOString();
+  await run.writeJson('plan.json', plan);
+  await run.writeJson('manifest.json', {
+    runId: run.id,
+    createdAt: now,
+    updatedAt: now,
+    state: 'awaiting-approval',
+    source,
+    topic,
+    planHash: hashOf(plan),
+    stages: {},
+  } satisfies Manifest);
+  return run;
+}
+
+async function approve(run: Run) {
+  const plan = await run.readJson<Plan>('plan.json');
+  const result = parsePlan(plan);
+  if (!result.ok) throw new Error(`plan.json is invalid:\n- ${result.issues.join('\n- ')}`);
+  const planHash = hashOf(result.plan);
+  await run.writeJson('approval.json', { planHash, approvedAt: new Date().toISOString() });
+  await run.updateManifest((m) => {
+    m.state = 'approved';
+    m.planHash = planHash;
+  });
+  console.log(`Approved plan ${planHash.slice(0, 12)} for run ${run.id}`);
+}
+
+function summarize(plan: Plan) {
+  const words = plan.scenes.reduce((n, s) => n + s.narration.split(/\s+/).length, 0);
+  console.log(`\n"${plan.title}" - ${plan.scenes.length} scenes, ${words} words (~${Math.round(words / 2.6)}s spoken)`);
+  plan.scenes.forEach((s, i) => console.log(`  ${i + 1}. [${s.visual.component}] ${s.kicker}: ${s.narration.slice(0, 70)}...`));
+}
+
+function report(run: Run, qa: Awaited<ReturnType<typeof generate>>) {
+  console.log(`\nDone: ${run.file('output.mp4')}`);
+  console.log(`Duration ${qa.media.durationSeconds.toFixed(1)}s, ${(qa.media.bytes / 1e6).toFixed(1)} MB`);
+  for (const [k, v] of Object.entries(qa.checks)) console.log(`  ${v ? 'PASS' : 'FAIL'} ${k}`);
+  for (const w of qa.warnings) console.log(`  NOTE ${w}`);
+}
+
+async function main() {
+  const { command, flags } = args(process.argv.slice(2));
+  switch (command) {
+    case 'fixture': {
+      const raw = JSON.parse(await readFile('examples/water-cycle.plan.json', 'utf8'));
+      const parsed = parsePlan(raw);
+      if (!parsed.ok) throw new Error(`fixture plan invalid:\n- ${parsed.issues.join('\n- ')}`);
+      const run = await createRun(parsed.plan, 'fixture', parsed.plan.title);
+      console.log(`Run ${run.id} (fixture, auto-approved)`);
+      summarize(parsed.plan);
+      await approve(run);
+      report(run, await generate(run, speechProvider(flags.speech ?? 'say')));
+      return;
+    }
+    case 'plan': {
+      if (!flags.topic) throw new Error('--topic is required');
+      const planner = new GeminiPlanner(need('GEMINI_API_KEY'), process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash');
+      const notes = flags.notes ? await readFile(flags.notes, 'utf8') : undefined;
+      console.log('Planning with Gemini...');
+      const plan = await planner.plan({ topic: flags.topic, audience: flags.audience, notes, voicePreset: 'default' });
+      const run = await createRun(plan, 'gemini', flags.topic);
+      summarize(plan);
+      console.log(`\nReview ${run.file('plan.json')}, edit it if you like, then:\n  npm run pipeline -- approve --run ${run.id}`);
+      return;
+    }
+    case 'approve': {
+      await approve(new Run(need2(flags.run)));
+      return;
+    }
+    case 'generate': {
+      const run = new Run(need2(flags.run));
+      report(run, await generate(run, speechProvider(flags.speech)));
+      return;
+    }
+    case 'status': {
+      console.log(JSON.stringify(await new Run(need2(flags.run)).manifest(), null, 2));
+      return;
+    }
+    default:
+      console.log(HELP);
+  }
+}
+
+function need2(run: string | undefined): string {
+  if (!run) throw new Error('--run <id> is required (see the runs/ folder)');
+  return run;
+}
+
+main().catch((err: unknown) => {
+  console.error(`\nError: ${err instanceof Error ? err.message : String(err)}`);
+  process.exit(1);
+});

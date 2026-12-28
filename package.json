@@ -1,0 +1,31 @@
+{
+  "name": "reelwise-pipeline",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Phase 1 video pipeline: topic -> plan -> voice -> timeline -> Remotion MP4",
+  "scripts": {
+    "pipeline": "tsx src/cli.ts",
+    "studio": "remotion studio src/video/index.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/bundler": "4.0.552",
+    "@remotion/cli": "4.0.552",
+    "@remotion/google-fonts": "4.0.552",
+    "@remotion/renderer": "4.0.552",
+    "dotenv": "18.0.10",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.552",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^18.19.130",
+    "@types/react": "^19.3.4",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vitest": "^3.2.7"
+  }
+}
