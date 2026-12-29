@@ -1,37 +1,54 @@
-# Reelwise pipeline (Phase 1)
+# NamasteVideo.ai
 
-Turns a topic into a 60–90 second vertical (1080×1920) motion-graphics explainer with voiceover and synced captions. It runs from the terminal; there's no dashboard yet.
+Turns an idea into a 60–90 second vertical explainer video: **Idea → Storyboard → Video → Publish**.
 
-```
-topic ──► Gemini plan ──► you review + approve ──► voice + timestamps ──► timeline compiler ──► Remotion render ──► QA checks
-```
-
-- The AI only writes a **plan**: scenes, narration and which of 6 components to use (title, bigStat, flow, comparison, list, takeaway). It never writes code or timing.
-- **Timing comes from the real audio.** Scene length is the measured voice length, and each element appears when the narration says its cue phrase.
-- **Voice audio is cached per scene.** Re-running reuses it, so a failed render never pays for speech twice.
-- Generation refuses to run if `plan.json` changed after you approved it.
+**Status:** scaffold. The command-line video pipeline exists. The web screens are placeholders, and sign-in, database records, hosted rendering and Instagram are not built yet.
 
 ## Setup
 
-Needs Node 18+, ffmpeg, and macOS for the offline voice.
+Needs Node 22 and ffmpeg (plus macOS for the free offline voice).
 
 ```bash
+nvm use
 npm install
-cp .env.example .env   # add keys when you need them
+cp .env.example .env    # skip if you already have a .env
+npm run dev             # http://localhost:3000
 ```
+
+`/api/health` shows which integrations are configured.
 
 ## Commands
 
-```bash
-npm run pipeline -- fixture                                   # offline test video, no keys
-npm run pipeline -- plan --topic "How binary search works"    # needs GEMINI_API_KEY
-npm run pipeline -- approve --run <id>
-npm run pipeline -- generate --run <id> --speech elevenlabs   # needs ELEVENLABS_API_KEY + VOICE_ID
-npm run pipeline -- status --run <id>
-npm run studio                                                # Remotion preview UI
-npm test
+| Command | What it does |
+|---|---|
+| `npm run dev` / `npm run build` | Web app |
+| `npm run pipeline` | Video pipeline CLI (lists its commands) |
+| `npm run studio` | Remotion preview |
+| `npm run worker:dev` | Media gateway worker |
+| `npm test` / `npm run typecheck` | Checks |
+
+## Layout
+
+```text
+app/              Next.js routes, layouts and API handlers
+components/       Dashboard UI
+src/contracts/    Shared schemas: plan, timeline, API envelopes, IDs
+src/domain/       Business rules: ownership, approvals, jobs, publishing
+src/db/           MongoDB client, collections, indexes, migrations
+src/auth/         Better Auth setup
+src/providers/    Gemini and ElevenLabs adapters
+src/workflows/    Inngest functions
+src/pipeline/     Timing, captions, media checks, local runs
+src/video/        Remotion components
+src/render/       Render adapters
+src/storage/      R2 client and object keys
+src/config/       Environment validation
+workers/media/    Cloudflare Worker media gateway
+scripts/          Command-line tools
+tests/            unit/ and integration/
+docs/             Product and technical design
 ```
 
-Each run lives in `runs/<id>/`: `plan.json`, `approval.json`, `public/audio/*`, `alignment/*.json`, `timeline.json`, `output.mp4`, `qa.json`, `manifest.json`.
+The layout follows [SYSTEM_DESIGN.md §16.1](docs/SYSTEM_DESIGN.md); build order is in §17.
 
-The fixture uses the macOS `say` voice with **estimated** timings. Use it to judge layout. Judge sync quality only with ElevenLabs, which returns measured timestamps.
+Files that import `server-only` need `tsx --conditions=react-server` when run from a script.

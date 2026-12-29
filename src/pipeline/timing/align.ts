@@ -1,4 +1,4 @@
-import type { Alignment } from '../contracts/timeline';
+import type { Alignment } from '../../contracts/timeline';
 
 export class AlignmentError extends Error {}
 

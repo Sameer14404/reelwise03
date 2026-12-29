@@ -1,0 +1,6 @@
+{
+  "name": "namastevideo-media",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01"
+  // Add the private R2 bucket binding here when the gateway is implemented.
+}

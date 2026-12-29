@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Alignment, SceneSpeech } from '../contracts/timeline';
-import { exec, probeDuration } from '../media/ffprobe';
-import { estimateAlignment } from '../timing/align';
+import { exec, probeDuration } from '../pipeline/media/ffprobe';
+import { estimateAlignment } from '../pipeline/timing/align';
 
 export type SpeechRequest = { sceneId: string; text: string; publicDir: string };
 
