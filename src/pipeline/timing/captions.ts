@@ -22,6 +22,13 @@ export function groupCaptions(words: Word[], fps: number, sceneFrames: number): 
   }
   if (current.length) groups.push(current);
 
+  // A lone last word flashes by too fast to read, so it joins the phrase before it.
+  const tail = groups.at(-1);
+  const before = groups.at(-2);
+  if (tail?.length === 1 && before && [...before, ...tail].map((w) => w.text).join(' ').length <= CAPTION_MAX_CHARS + 8) {
+    groups.splice(-2, 2, [...before, ...tail]);
+  }
+
   const captions: Caption[] = groups.map((g) => ({
     text: g.map((w) => w.text).join(' '),
     startFrame: Math.floor(g[0]!.start * fps),

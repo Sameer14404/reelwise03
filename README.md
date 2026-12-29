@@ -1,6 +1,6 @@
-# NamasteVideo.ai
+# Reelwise
 
-Turns an idea into a 60–90 second vertical explainer video: **Idea → Storyboard → Video → Publish**.
+Turns an idea into a 30, 60 or 90 second vertical explainer video: **Idea → Storyboard → Video → Publish**.
 
 **Status:** scaffold. The command-line video pipeline exists. The web screens are placeholders, and sign-in, database records, hosted rendering and Instagram are not built yet.
 

@@ -3,7 +3,9 @@ import type { SceneSpeech, Timeline, TimelineScene } from '../../contracts/timel
 import { AlignmentError, validateAlignment, wordsFromAlignment } from './align';
 import { groupCaptions } from './captions';
 
-export const COMPILER_VERSION = '1';
+export const COMPILER_VERSION = '2';
+
+const OPENING_FRAMES = 6;
 
 export type CompileOptions = {
   fps?: number;
@@ -42,6 +44,14 @@ export function compileTimeline(plan: Plan, speech: Map<string, SceneSpeech>, op
       }
       return { targetId: e.targetId, action: e.action, frame };
     });
+
+    // Never open on an empty screen: the first element appears with the scene.
+    // Big numbers and searches already show something, and must wait for their cue.
+    if (scene.visual.component !== 'bigStat' && scene.visual.component !== 'search') {
+      const reveals = events.filter((e) => e.action === 'reveal');
+      const firstReveal = reveals.reduce<(typeof reveals)[number] | null>((a, b) => (!a || b.frame < a.frame ? b : a), null);
+      if (firstReveal) firstReveal.frame = Math.min(firstReveal.frame, OPENING_FRAMES);
+    }
 
     const words = wordsFromAlignment(s.text, s.alignment);
     const compiled: TimelineScene = {
