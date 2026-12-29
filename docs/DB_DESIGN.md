@@ -160,6 +160,8 @@ Provisioning spans the external auth API and application metadata: make it idemp
 | `conversations` / ProjectOwned | kind:`project`, nextSequence:Long≥1 |
 | `messages` / ProjectOwned | conversationId:ID, sequence:Long≥1, operationId?:ID, role:`user\|assistant`, text:string≤12000, sourceStoryboardId?:ID, sourceVideoId?:ID, messageKey:string≤100 |
 
+**Built so far (Part 3):** a draft's `_id` is its project's ID, so a project cannot have two and no extra index is needed. It also stores `targetSeconds`. A project has `autoTitle`: true while its name follows the topic, false once a person has named it. The plan, hash and `draftRevision` mirror come with Part 4.
+
 `DraftPlanV2` has the same structural safety constraints as approved PlanV2 but allows incomplete strings. Validate rendering eligibility separately. `draftRevision` on projects mirrors drafts.revision within the same transaction. `contentRevision` increments on related changes needed to fence deletion/state summaries, while metadata revision is reserved for user-facing rename/selection CAS.
 
 `flags` is a materialized projection, not authority for authorization or posting. Update it in related transitions; an idempotent repair task recomputes from real records if necessary. Project filtered pagination uses the flag indexes below. No state is inferred from the existence of a file alone.

@@ -5,7 +5,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
-import { usePathname, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { toProjectFilter, type ProjectFilter } from '@/src/contracts/project';
 import { CreateVideo } from './create-video';
@@ -27,16 +27,33 @@ const wordmark = 'font-display text-headline-md tracking-tight';
 
 /** From the Stitch screens "Dashboard sidebar", "Sidebar collapsed" and "Drawer (Mobile)". */
 export function AppShell({ name, startCollapsed, children }: { name: string; startCollapsed: boolean; children: ReactNode }) {
+  const router = useRouter();
   const pathname = usePathname();
   const query = useSearchParams().toString();
   const [collapsed, setCollapsed] = useState(startCollapsed);
   const [drawer, setDrawer] = useState(false);
+  // On phones a video's own name takes the place of the wordmark, next to the menu button.
+  const inProject = pathname.startsWith('/projects/');
 
   // Pages cannot extend the session cookie while rendering, so this request does it for people who keep using the app.
   useEffect(() => {
     fetch('/api/session').catch(() => {});
   }, [pathname]);
   useEffect(() => setDrawer(false), [pathname, query]);
+  // The drawer is hidden on wide screens, and an open one would still block the page.
+  useEffect(() => {
+    const wide = window.matchMedia('(min-width: 1024px)');
+    const close = () => wide.matches && setDrawer(false);
+    wide.addEventListener('change', close);
+    return () => wide.removeEventListener('change', close);
+  }, []);
+
+  // Back and Forward show a remembered copy of the page, which misses anything changed since.
+  useEffect(() => {
+    const refresh = () => setTimeout(() => router.refresh());
+    window.addEventListener('popstate', refresh);
+    return () => window.removeEventListener('popstate', refresh);
+  }, [router]);
 
   function toggle() {
     // A cookie, so the server already draws the right width on the next visit.
@@ -70,7 +87,7 @@ export function AppShell({ name, startCollapsed, children }: { name: string; sta
         <SidebarBody name={name} collapsed={collapsed} />
       </aside>
 
-      <header className="relative z-10 flex items-center gap-3 px-4 pt-4 lg:hidden">
+      <header className={`z-20 flex items-center gap-3 px-4 pt-4 lg:hidden ${inProject ? 'absolute left-0 top-0' : 'relative'}`}>
         <button
           type="button"
           onClick={() => setDrawer(true)}
@@ -79,9 +96,11 @@ export function AppShell({ name, startCollapsed, children }: { name: string; sta
         >
           <Menu size={20} aria-hidden="true" />
         </button>
-        <Link href="/dashboard" className={`${wordmark} focus-visible:outline-primary`}>
-          Reelwise
-        </Link>
+        {!inProject && (
+          <Link href="/dashboard" className={`${wordmark} focus-visible:outline-primary`}>
+            Reelwise
+          </Link>
+        )}
       </header>
       {drawer && (
         <Modal

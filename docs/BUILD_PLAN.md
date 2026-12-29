@@ -69,7 +69,7 @@ These replace what the older design docs say.
 **PRD:** FR-07, FR-09, FR-10.
 
 ### Part 6: Changes by chat
-- Brainstorm topics on the Idea screen.
+- Brainstorm topics on the Idea screen (built early, in Part 3).
 - Ask for changes to the whole storyboard or one scene; keep or restore the previous version.
 - After rendering: change visuals, captions, pronunciation or voice, rebuilding only what is affected.
 

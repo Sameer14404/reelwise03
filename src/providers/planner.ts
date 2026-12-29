@@ -1,6 +1,7 @@
 import { ICON_NAMES } from '../contracts/icons';
 import type { TargetSeconds } from '../contracts/length';
 import { parsePlan, type ParseResult, type Plan } from '../contracts/plan';
+import { geminiJson, safeJson } from './gemini';
 
 export type PlanInput = { topic: string; audience?: string; notes?: string; voicePreset: string; targetSeconds: TargetSeconds };
 
@@ -83,25 +84,10 @@ function buildPrompt(input: PlanInput): string {
 }
 
 export class GeminiPlanner {
-  constructor(private readonly apiKey: string, private readonly model: string) {}
+  constructor(readonly apiKey: string, readonly model: string) {}
 
-  private async call(prompt: string): Promise<string> {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(this.model)}:generateContent`;
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'x-goog-api-key': this.apiKey, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: { responseMimeType: 'application/json', temperature: 0.7 },
-      }),
-    });
-    if (!res.ok) {
-      throw new Error(`Gemini (${this.model}) returned ${res.status}: ${(await res.text()).slice(0, 300)}`);
-    }
-    const data = (await res.json()) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
-    const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('');
-    if (!text) throw new Error('Gemini returned an empty response');
-    return text;
+  private call(prompt: string): Promise<string> {
+    return geminiJson(this, prompt);
   }
 
   /** The result is schema-, cue- and length-checked before anyone pays for a voice. */
@@ -164,12 +150,4 @@ export function lengthIssue(plan: Plan, seconds: number): string | null {
   const words = wordCount(plan);
   if (words >= minWords * 0.97 && words <= maxWords * 1.03) return null;
   return `the narration has ${words} words in total; it must have ${minWords} to ${maxWords}`;
-}
-
-function safeJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return { __invalidJson: text.slice(0, 200) };
-  }
 }

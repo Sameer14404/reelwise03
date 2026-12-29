@@ -1,16 +1,20 @@
 import 'server-only';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
+import { blankDraft, DEFAULT_TITLE } from '../contracts/draft';
 import { newId } from '../contracts/ids';
 import type { ProjectFilter, ProjectFlags, ProjectView } from '../contracts/project';
 import { owned, type OwnedDoc } from '../db/owned';
 import type { OwnerContext } from './context';
+import type { Draft } from './drafts';
 import { DomainError, notFound } from './errors';
 
-/** What the user typed on the Idea screen will live in `drafts`, created by its first save. */
+/** What the user typed on the Idea screen lives in `drafts`. */
 type Project = OwnedDoc & {
   schemaVersion: 1;
   title: string;
+  /** The name follows the topic until someone chooses one. Missing on projects made before this existed. */
+  autoTitle?: boolean;
   revision: number;
   conversationId: string;
   activeJobId: string | null;
@@ -34,14 +38,18 @@ const view = (p: Project): ProjectView => ({
   updatedAt: p.updatedAt.toISOString(),
 });
 
-/** The ID comes from the request's key, so sending the same request twice cannot make two projects. */
-export async function createProject(owner: OwnerContext, key: string, title = 'Untitled video'): Promise<ProjectView> {
+/**
+ * The ID comes from the request's key, so sending the same request twice cannot make two projects.
+ * A title given here is an example the user picked, so it is stored as the topic too; renaming later must not change that.
+ */
+export async function createProject(owner: OwnerContext, key: string, example?: string): Promise<ProjectView> {
   const _id = `prj_${createHash('sha256').update(`${owner.ownerId}\n${key}`).digest('base64url').slice(0, 22)}`;
   const now = new Date();
   const project: Omit<Project, 'ownerId'> = {
     _id,
     schemaVersion: 1,
-    title,
+    title: example ?? DEFAULT_TITLE,
+    autoTitle: true,
     revision: 1,
     conversationId: newId('cnv'),
     activeJobId: null,
@@ -49,9 +57,15 @@ export async function createProject(owner: OwnerContext, key: string, title = 'U
     createdAt: now,
     updatedAt: now,
   };
-  await projects(owner).insertOne(project).catch((e: { code?: number }) => {
+  const alreadyThere = (e: { code?: number }) => {
     if (e.code !== 11000) throw e;
-  });
+  };
+  await projects(owner).insertOne(project).catch(alreadyThere);
+  // Tried on a repeated request too, in case the first one stopped halfway. It never replaces a draft.
+  if (example !== undefined) {
+    const draft = { ...blankDraft(), topic: example, _id, schemaVersion: 1 as const, revision: 1, createdAt: now, updatedAt: now };
+    await owned<Draft>(owner, 'drafts').insertOne(draft).catch(alreadyThere);
+  }
   return (await findProject(owner, _id)) ?? Promise.reject(notFound());
 }
 
@@ -73,7 +87,7 @@ export async function listProjects(owner: OwnerContext, filter: ProjectFilter, l
 export async function renameProject(owner: OwnerContext, id: string, expectedRevision: number, title: string): Promise<ProjectView> {
   const { matchedCount } = await projects(owner).updateOne(
     { _id: id, revision: expectedRevision },
-    { $set: { title, updatedAt: new Date() }, $inc: { revision: 1 } },
+    { $set: { title, autoTitle: false, updatedAt: new Date() }, $inc: { revision: 1 } },
   );
   const project = await findProject(owner, id);
   if (!project) throw notFound();
@@ -81,12 +95,28 @@ export async function renameProject(owner: OwnerContext, id: string, expectedRev
   return project;
 }
 
-/** A project is one record for now. Parts 4 and 5 must also stop its jobs and remove its drafts, storyboards and files. */
+/**
+ * Moves a project up the list after its draft changed, and names it if nobody has. Null if it is gone.
+ * Its revision is only for renames by a person, so an automatic name never makes one of those fail.
+ */
+export async function touchProject(owner: OwnerContext, id: string, autoTitle?: string): Promise<ProjectView | null> {
+  const updatedAt = new Date();
+  await projects(owner).updateOne({ _id: id }, { $set: { updatedAt } });
+  if (autoTitle !== undefined) {
+    const unnamed = { $or: [{ autoTitle: true }, { autoTitle: { $exists: false }, title: DEFAULT_TITLE }] };
+    await projects(owner).updateOne({ _id: id, ...unnamed }, { $set: { title: autoTitle, autoTitle: true } });
+  }
+  return findProject(owner, id);
+}
+
+/** Parts 4 and 5 must also stop its jobs and remove its storyboards and files. */
 export async function deleteProject(owner: OwnerContext, id: string, expectedRevision: number): Promise<void> {
   const { deletedCount } = await projects(owner).deleteOne({ _id: id, revision: expectedRevision });
-  if (deletedCount) return;
-  const project = await findProject(owner, id);
-  throw project ? changedElsewhere(project) : notFound();
+  const project = deletedCount ? null : await findProject(owner, id);
+  if (project) throw changedElsewhere(project);
+  // Also when it was already gone, in case an earlier delete stopped halfway.
+  await owned(owner, 'drafts').deleteOne({ _id: id });
+  if (!deletedCount) throw notFound();
 }
 
 const changedElsewhere = (project: ProjectView) =>

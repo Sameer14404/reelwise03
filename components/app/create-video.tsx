@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, useTransition, type ReactNode } from 'react';
 import type { ProjectView } from '@/src/contracts/project';
 import { send } from './request';
 
@@ -21,6 +21,7 @@ export function CreateVideo({
 }) {
   const router = useRouter();
   const [state, setState] = useState<{ busy: boolean; error?: string }>({ busy: false });
+  const [opening, startOpening] = useTransition();
   // Kept until it succeeds, so trying again after a lost reply cannot make a second project.
   const key = useRef<string>(undefined);
 
@@ -30,13 +31,14 @@ export function CreateVideo({
     const result = await send<ProjectView>('POST', '/api/projects', title ? { title } : {}, { 'Idempotency-Key': key.current });
     if ('error' in result) return setState({ busy: false, error: result.error });
     key.current = undefined;
-    router.push(`/projects/${result.data.id}/idea`);
+    // Stays busy until the new page is there, so a second click cannot make a second project.
+    startOpening(() => router.push(`/projects/${result.data.id}/idea`));
     setState({ busy: false });
   }
 
   return (
     <>
-      <button type="button" onClick={create} disabled={state.busy} aria-label={label} className={`${className} disabled:opacity-60`}>
+      <button type="button" onClick={create} disabled={state.busy || opening} aria-label={label} className={`${className} disabled:opacity-60`}>
         {children}
       </button>
       <p role="alert" className={`${errorClassName} empty:hidden`}>

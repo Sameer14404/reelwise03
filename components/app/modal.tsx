@@ -17,6 +17,7 @@ export function Modal({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const pressedBackdrop = useRef(false);
   useLayoutEffect(() => {
     const dialog = ref.current!;
     dialog.showModal();
@@ -33,7 +34,9 @@ export function Modal({
         onClose();
       }}
       // Only a click on the backdrop reaches the dialog itself; its padding belongs to the inner wrapper.
-      onClick={(event) => event.target === event.currentTarget && onClose()}
+      // The press must start there too: selecting text and letting go outside is not a click on the backdrop.
+      onPointerDown={(event) => (pressedBackdrop.current = event.target === event.currentTarget)}
+      onClick={(event) => event.target === event.currentTarget && pressedBackdrop.current && onClose()}
     >
       {children}
     </dialog>

@@ -7,7 +7,7 @@ import { DomainError } from '../domain/errors';
 
 const WINDOW_MS = 15 * 60 * 1000;
 /** The email-wide limit only stops guessing spread over many addresses; it is high so that few can trigger it. */
-const LIMITS = { 'sign-in:email-ip': 5, 'sign-in:ip': 30, 'sign-in:email': 100 } as const;
+const LIMITS = { 'sign-in:email-ip': 5, 'sign-in:ip': 30, 'sign-in:email': 100, 'brainstorm:owner': 30 } as const;
 type Action = keyof typeof LIMITS;
 
 type Bucket = {
@@ -37,8 +37,11 @@ export async function takeAttempt(action: Action, subject: string, now = Date.no
   // Two first attempts at once can both try to insert; the loser simply tries again.
   const bucket = await run().catch((e: { code?: number }) => (e.code === 11000 ? run() : Promise.reject(e)));
   if (bucket!.count > LIMITS[action]) {
-    throw new DomainError('RATE_LIMITED', 429, 'Too many attempts. Please try again later.', true, {
-      retryAfterSeconds: Math.ceil((windowEnd - now) / 1000),
+    const retryAfterSeconds = Math.ceil((windowEnd - now) / 1000);
+    const minutes = Math.ceil(retryAfterSeconds / 60);
+    const reason = action === 'brainstorm:owner' ? 'You have asked for a lot of ideas.' : 'Too many attempts.';
+    throw new DomainError('RATE_LIMITED', 429, `${reason} Try again in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`, true, {
+      retryAfterSeconds,
     });
   }
 }
