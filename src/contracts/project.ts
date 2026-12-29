@@ -1,0 +1,48 @@
+/** Shared by the server and the dashboard. See API_DESIGN.md section 4.1. */
+
+/** Not exclusive: a project can have a draft and an older scheduled video. */
+export type ProjectFlags = { drafts: boolean; ready: boolean; scheduled: boolean; published: boolean; needsAttention: boolean };
+
+export type ProjectView = {
+  id: string;
+  title: string;
+  revision: number;
+  conversationId: string;
+  activeJobId: string | null;
+  flags: ProjectFlags;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export const PROJECT_FILTERS = ['all', 'drafts', 'ready', 'scheduled', 'published', 'needs_attention'] as const;
+export type ProjectFilter = (typeof PROJECT_FILTERS)[number];
+
+export const toProjectFilter = (value: unknown): ProjectFilter => PROJECT_FILTERS.find((f) => f === value) ?? 'all';
+
+export type ProjectStatus = 'creating' | 'attention' | 'scheduled' | 'published' | 'ready' | 'draft';
+
+/** The one status shown on a card: whatever most needs the creator's eye comes first. */
+export function projectStatus({ activeJobId, flags }: Pick<ProjectView, 'activeJobId' | 'flags'>): ProjectStatus {
+  if (activeJobId) return 'creating';
+  if (flags.needsAttention) return 'attention';
+  if (flags.scheduled) return 'scheduled';
+  if (flags.published) return 'published';
+  return flags.ready ? 'ready' : 'draft';
+}
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+/** "Edited 2 hours ago", or a date after a week. Dates are in UTC until Settings has a timezone. */
+export function editedLabel(updatedAt: string, now = Date.now()): string {
+  const age = Math.max(0, now - Date.parse(updatedAt));
+  if (age < MINUTE) return 'Edited just now';
+  const ago = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+  if (age < HOUR) return `Edited ${ago.format(-Math.floor(age / MINUTE), 'minute')}`;
+  if (age < DAY) return `Edited ${ago.format(-Math.floor(age / HOUR), 'hour')}`;
+  if (age < 7 * DAY) return `Edited ${ago.format(-Math.floor(age / DAY), 'day')}`;
+  const date = new Date(updatedAt);
+  const year = date.getUTCFullYear() === new Date(now).getUTCFullYear() ? undefined : 'numeric';
+  return `Edited ${date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year, timeZone: 'UTC' })}`;
+}

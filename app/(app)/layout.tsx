@@ -1,14 +1,15 @@
+import { cookies } from 'next/headers';
 import type { ReactNode } from 'react';
-import { AppHeader } from '@/components/app/app-header';
+import { AppShell } from '@/components/app/app-shell';
 import { pageSession } from '@/src/auth/page';
 
 /** Frame for signed-in screens. The pages themselves enforce sign-in; see requirePageSession. */
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const session = await pageSession();
+  if (!session) return children;
   return (
-    <div className="min-h-screen bg-surface font-body text-body-md text-on-surface">
-      {session && <AppHeader name={session.user.name} email={session.user.email} />}
+    <AppShell name={session.user.name} startCollapsed={(await cookies()).get('sidebar')?.value === 'collapsed'}>
       {children}
-    </div>
+    </AppShell>
   );
 }

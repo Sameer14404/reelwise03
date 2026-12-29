@@ -14,6 +14,8 @@
   @media (prefers-reduced-motion: no-preference) {
     html { scroll-behavior: smooth; }
   }
+  /* The page behind an open menu or dialog stays put. */
+  html:has(dialog[open]) { overflow: hidden; }
 }
 
 @layer components {
@@ -45,7 +47,6 @@
 }
 
 body { margin: 0; background: var(--bg); color: var(--ink); font-family: 'DM Sans', system-ui, sans-serif; }
-a { color: var(--teal); }
 h1 { font-size: 2em; font-weight: 700; }
 :focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
 main { max-width: 960px; margin: 0 auto; padding: 32px 20px; }

@@ -1,22 +1,11 @@
 # Build plan
 
 The V1 features from [PRD.md](PRD.md), split into parts that are built, checked and merged one at a time.
-Technical detail stays in the design docs; this file only sets the order and tracks progress.
+Technical detail stays in the design docs; this file only sets the order.
 
 **Rule:** a part starts only when the previous part's "Done when" is true. The exception is the Meta setup in Part 9, which starts early because approval can be slow.
 
-## Where we are (December 29, 2026)
-
-| Area | State |
-|---|---|
-| Landing page | Built, on `dev` |
-| Video pipeline (command line) | Works: one Gemini + ElevenLabs video rendered and passed its checks (27 seconds). Part 1 is in progress |
-| Scene types | Title, big stat, flow, cycle, number search, comparison, list, takeaway. Missing: labeled diagram, timeline. Big stat covers only part of "chart" |
-| Dashboard, project and settings screens | Placeholders |
-| Sign-in, database, storage, background jobs | Only connection code; no accounts configured |
-| Instagram | Not started |
-
-`PIPELINE_TECHNICAL_DESIGN.md` mentions three finished videos, scene revisions and 23 tests. This repo started Part 1 with one finished video, no revision command and 7 tests, so Part 1 covers that gap.
+Current progress is in [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
 ## Decisions (December 29, 2026)
 
@@ -116,17 +105,3 @@ These replace what the older design docs say.
 - Fix the landing page: real testimonials, Privacy and Terms, working links.
 
 **Done when:** the release checklist in PRD section 13 is complete.
-
-## Progress
-
-- [x] Landing page
-- [ ] Part 1: Prove the video quality
-- [ ] Part 2: Accounts and sign-in
-- [ ] Part 3: Dashboard and projects
-- [ ] Part 4: Storyboard
-- [ ] Part 5: Generate, preview and download
-- [ ] Part 6: Changes by chat
-- [ ] Part 7: Put it online
-- [ ] Part 8: More visuals
-- [ ] Part 9: Instagram
-- [ ] Part 10: Final testing
