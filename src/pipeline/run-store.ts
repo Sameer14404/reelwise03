@@ -14,6 +14,8 @@ export type Manifest = {
   state: RunState;
   source: 'fixture' | 'gemini';
   topic?: string;
+  /** Wanted length; QA accepts roughly +/-20%. Absent = the default 60-90 s range. */
+  targetSeconds?: number;
   planHash: string;
   stages: Record<string, { status: 'done' | 'failed'; at: string; detail?: string }>;
 };

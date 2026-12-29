@@ -1,5 +1,5 @@
-import { findPhrase, type Plan } from '../contracts/plan';
-import type { SceneSpeech, Timeline, TimelineScene } from '../contracts/timeline';
+import { findPhrase, type Plan } from '../../contracts/plan';
+import type { SceneSpeech, Timeline, TimelineScene } from '../../contracts/timeline';
 import { AlignmentError, validateAlignment, wordsFromAlignment } from './align';
 import { groupCaptions } from './captions';
 

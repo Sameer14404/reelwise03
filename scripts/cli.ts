@@ -1,11 +1,11 @@
 import 'dotenv/config';
 import dns from 'node:dns';
 import { readFile } from 'node:fs/promises';
-import { parsePlan, type Plan } from './contracts/plan';
-import { generate } from './pipeline/generate';
-import { hashOf, newRunId, Run, type Manifest } from './pipeline/run-store';
-import { GeminiPlanner } from './providers/planner';
-import { ElevenLabsSpeech, MacSaySpeech, type SpeechProvider } from './providers/speech';
+import { parsePlan, type Plan } from '../src/contracts/plan';
+import { generate } from '../src/pipeline/generate';
+import { hashOf, newRunId, Run, type Manifest } from '../src/pipeline/run-store';
+import { GeminiPlanner } from '../src/providers/planner';
+import { ElevenLabsSpeech, MacSaySpeech, type SpeechProvider } from '../src/providers/speech';
 
 // Node 18 resolves "localhost" to IPv6 first; Remotion's local asset server listens on IPv4.
 dns.setDefaultResultOrder('ipv4first');
@@ -16,13 +16,13 @@ Reelwise pipeline (Phase 1)
   npm run pipeline -- fixture
       Offline test: example plan + free macOS voice -> MP4. No API keys.
 
-  npm run pipeline -- plan --topic "How binary search works" [--audience "..."] [--notes file.md]
+  npm run pipeline -- plan --topic "How binary search works" [--seconds 30] [--audience "..."] [--notes file.md]
       Gemini writes a plan into a new run. Review runs/<id>/plan.json.
 
   npm run pipeline -- approve --run <id>
       Approve the current plan.json (records its hash).
 
-  npm run pipeline -- generate --run <id> [--speech elevenlabs|say]
+  npm run pipeline -- generate --run <id> [--speech elevenlabs|say] [--voice male|female]
       Voice -> timing -> render -> checks. Default speech: elevenlabs if a key is set, else say.
 
   npm run pipeline -- status --run <id>
@@ -46,20 +46,27 @@ function need(name: string): string {
   return v;
 }
 
-function speechProvider(choice: string | undefined): SpeechProvider {
+/** --voice male|female picks ELEVENLABS_VOICE_ID_MALE / _FEMALE (default male). */
+function voiceId(voice: string | undefined): string {
+  const v = (voice ?? 'male').toLowerCase();
+  if (v !== 'male' && v !== 'female') throw new Error(`unknown --voice "${voice}" (use male or female)`);
+  return need(v === 'male' ? 'ELEVENLABS_VOICE_ID_MALE' : 'ELEVENLABS_VOICE_ID_FEMALE');
+}
+
+function speechProvider(choice: string | undefined, voice?: string): SpeechProvider {
   const pick = choice ?? (process.env.ELEVENLABS_API_KEY ? 'elevenlabs' : 'say');
   if (pick === 'say') return new MacSaySpeech(process.env.SAY_VOICE?.trim() || undefined);
   if (pick === 'elevenlabs') {
     return new ElevenLabsSpeech(
       need('ELEVENLABS_API_KEY'),
-      need('ELEVENLABS_VOICE_ID'),
+      voiceId(voice),
       process.env.ELEVENLABS_MODEL?.trim() || 'eleven_multilingual_v2',
     );
   }
   throw new Error(`unknown --speech "${pick}" (use elevenlabs or say)`);
 }
 
-async function createRun(plan: Plan, source: Manifest['source'], topic?: string): Promise<Run> {
+async function createRun(plan: Plan, source: Manifest['source'], topic?: string, targetSeconds?: number): Promise<Run> {
   const run = new Run(newRunId());
   await run.init();
   const now = new Date().toISOString();
@@ -71,6 +78,7 @@ async function createRun(plan: Plan, source: Manifest['source'], topic?: string)
     state: 'awaiting-approval',
     source,
     topic,
+    targetSeconds,
     planHash: hashOf(plan),
     stages: {},
   } satisfies Manifest);
@@ -114,7 +122,7 @@ async function main() {
       console.log(`Run ${run.id} (fixture, auto-approved)`);
       summarize(parsed.plan);
       await approve(run);
-      report(run, await generate(run, speechProvider(flags.speech ?? 'say')));
+      report(run, await generate(run, speechProvider(flags.speech ?? 'say', flags.voice)));
       return;
     }
     case 'plan': {
@@ -122,8 +130,10 @@ async function main() {
       const planner = new GeminiPlanner(need('GEMINI_API_KEY'), process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash');
       const notes = flags.notes ? await readFile(flags.notes, 'utf8') : undefined;
       console.log('Planning with Gemini...');
-      const plan = await planner.plan({ topic: flags.topic, audience: flags.audience, notes, voicePreset: 'default' });
-      const run = await createRun(plan, 'gemini', flags.topic);
+      const seconds = Number(flags.seconds ?? 75);
+      if (!Number.isFinite(seconds) || seconds < 20 || seconds > 90) throw new Error('--seconds must be between 20 and 90');
+      const plan = await planner.plan({ topic: flags.topic, audience: flags.audience, notes, voicePreset: 'default', targetSeconds: seconds });
+      const run = await createRun(plan, 'gemini', flags.topic, seconds);
       summarize(plan);
       console.log(`\nReview ${run.file('plan.json')}, edit it if you like, then:\n  npm run pipeline -- approve --run ${run.id}`);
       return;
@@ -134,7 +144,7 @@ async function main() {
     }
     case 'generate': {
       const run = new Run(need2(flags.run));
-      report(run, await generate(run, speechProvider(flags.speech)));
+      report(run, await generate(run, speechProvider(flags.speech, flags.voice)));
       return;
     }
     case 'status': {

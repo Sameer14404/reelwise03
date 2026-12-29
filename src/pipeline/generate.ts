@@ -1,14 +1,19 @@
 import { existsSync } from 'node:fs';
 import type { Plan } from '../contracts/plan';
 import type { SceneSpeech } from '../contracts/timeline';
-import { probeMedia } from '../media/ffprobe';
+import { probeMedia } from './media/ffprobe';
 import type { SpeechProvider } from '../providers/speech';
 import { renderTimeline } from '../render/render';
-import { compileTimeline } from '../timing/compile';
+import { compileTimeline } from './timing/compile';
 import { hashOf, Run } from './run-store';
 
 export const MIN_SECONDS = 60;
 export const MAX_SECONDS = 90;
+
+export function durationRange(targetSeconds?: number): [number, number] {
+  if (!targetSeconds) return [MIN_SECONDS, MAX_SECONDS];
+  return [Math.round(targetSeconds * 0.8), Math.round(targetSeconds * 1.2)];
+}
 
 /** Speech is cached per scene: unchanged narration + same voice = no new API call. */
 async function speechFor(run: Run, plan: Plan, provider: SpeechProvider): Promise<Map<string, SceneSpeech>> {
@@ -43,6 +48,7 @@ export type QaReport = {
 export async function generate(run: Run, provider: SpeechProvider): Promise<QaReport> {
   const plan = await run.readJson<Plan>('plan.json');
   const planHash = hashOf(plan);
+  const [minS, maxS] = durationRange((await run.manifest()).targetSeconds);
   const approval = existsSync(run.file('approval.json')) ? await run.readJson<{ planHash: string }>('approval.json') : null;
   if (!approval) throw new Error('This plan is not approved yet. Review plan.json, then run the approve command.');
   if (approval.planHash !== planHash) {
@@ -74,10 +80,10 @@ export async function generate(run: Run, provider: SpeechProvider): Promise<QaRe
       frameRate: media.fps !== null && Math.abs(media.fps - 30) < 0.01,
       videoCodec: media.videoCodec === 'h264',
       audio: media.audioCodec === 'aac',
-      duration: media.durationSeconds >= MIN_SECONDS && media.durationSeconds <= MAX_SECONDS,
+      duration: media.durationSeconds >= minS && media.durationSeconds <= maxS,
     };
     if (!checks.duration) {
-      warnings.push(`Duration ${media.durationSeconds.toFixed(1)}s is outside ${MIN_SECONDS}-${MAX_SECONDS}s; adjust the narration length.`);
+      warnings.push(`Duration ${media.durationSeconds.toFixed(1)}s is outside ${minS}-${maxS}s; adjust the narration length.`);
     }
     if (timeline.provenance.estimatedTiming) {
       warnings.push('Timings are estimated (offline voice). Judge layout here, not sync quality.');

@@ -1,4 +1,4 @@
-import type { Caption } from '../contracts/timeline';
+import type { Caption } from '../../contracts/timeline';
 import type { Word } from './align';
 
 export const CAPTION_MAX_WORDS = 5;
