@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { cp, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { TargetSeconds } from '../contracts/length';
+import type { SpeechChoice } from '../providers/speech';
 
 export const RUNS_DIR = path.resolve(process.cwd(), 'runs');
 
@@ -19,6 +20,8 @@ export type Manifest = {
   targetSeconds?: TargetSeconds;
   /** The run this one was revised from. */
   parentRunId?: string;
+  /** Voice last used, so later runs keep the same narrator. */
+  speech?: SpeechChoice;
   planHash: string;
   stages: Record<string, { status: 'done' | 'failed'; at: string; detail?: string }>;
 };

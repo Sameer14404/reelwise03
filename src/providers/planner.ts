@@ -5,10 +5,14 @@ import { parsePlan, type ParseResult, type Plan } from '../contracts/plan';
 export type PlanInput = { topic: string; audience?: string; notes?: string; voicePreset: string; targetSeconds: TargetSeconds };
 
 /** About 2.5 spoken words per second; short videos get fewer, denser scenes. */
-export function lengthBudget(seconds: TargetSeconds) {
+function wordBudget(seconds: number) {
   const words = Math.round(seconds * 2.5);
+  return { minWords: Math.round(words * 0.9), maxWords: Math.round(words * 1.05) };
+}
+
+export function lengthBudget(seconds: TargetSeconds) {
   const scenes = { 30: [3, 4], 60: [4, 6], 90: [6, 8] }[seconds];
-  return { minWords: Math.round(words * 0.9), maxWords: Math.round(words * 1.05), minScenes: scenes[0]!, maxScenes: scenes[1]! };
+  return { ...wordBudget(seconds), minScenes: scenes[0]!, maxScenes: scenes[1]! };
 }
 
 const CATALOG = `
@@ -111,14 +115,17 @@ export class GeminiPlanner {
   }
 
   /** Changes one scene. Every other scene is kept exactly as it was, whatever the model returns. */
-  async reviseScene(plan: Plan, sceneId: string, request: string): Promise<Plan> {
+  async reviseScene(plan: Plan, sceneId: string, request: string, targetSeconds: number): Promise<Plan> {
     const index = plan.scenes.findIndex((s) => s.id === sceneId);
     if (index < 0) throw new Error(`no scene "${sceneId}"; scenes: ${plan.scenes.map((s) => s.id).join(', ')}`);
+    const { minWords, maxWords } = wordBudget(targetSeconds);
+    const before = wordCount(plan);
     const prompt = [
       'You edit one scene of a short vertical explainer video.',
       CATALOG,
       'Return ONLY the JSON object of the changed scene, same shape and same "id". Every cue phrase must be copied exactly from its narration.',
       'Do what the request asks and nothing else. If it is only about visuals, keep the narration exactly the same, character for character.',
+      `If the narration changes, keep the whole plan's narration between ${minWords} and ${maxWords} words. It has ${before} now.`,
       `Whole plan, for context:\n${JSON.stringify(plan)}`,
       `Scene to change: ${sceneId}`,
       `Request: ${request}`,
@@ -126,7 +133,12 @@ export class GeminiPlanner {
     return this.ask(prompt, (json) => {
       const scenes: unknown[] = [...plan.scenes];
       scenes[index] = { ...(json as object), id: sceneId };
-      return parsePlan({ ...plan, scenes });
+      const result = parsePlan({ ...plan, scenes });
+      if (!result.ok) return result;
+      // A plan that was already too long or short may still be edited, as long as it gets no worse.
+      const issue = lengthIssue(result.plan, targetSeconds);
+      const off = (words: number) => Math.max(minWords - words, words - maxWords, 0);
+      return issue && off(wordCount(result.plan)) > off(before) ? { ok: false, issues: [issue] } : result;
     });
   }
 
@@ -147,8 +159,8 @@ export class GeminiPlanner {
 export const wordCount = (plan: Plan) => plan.scenes.reduce((n, s) => n + s.narration.trim().split(/\s+/).length, 0);
 
 /** A little looser than the prompt, because the finished length has tolerance too. */
-export function lengthIssue(plan: Plan, seconds: TargetSeconds): string | null {
-  const { minWords, maxWords } = lengthBudget(seconds);
+export function lengthIssue(plan: Plan, seconds: number): string | null {
+  const { minWords, maxWords } = wordBudget(seconds);
   const words = wordCount(plan);
   if (words >= minWords * 0.97 && words <= maxWords * 1.03) return null;
   return `the narration has ${words} words in total; it must have ${minWords} to ${maxWords}`;

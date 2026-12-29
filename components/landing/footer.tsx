@@ -1,6 +1,6 @@
 const LINKS = [
   { label: 'Create', href: '#product-preview' },
-  { label: 'Templates', href: '#made-with-reelwise' },
+  { label: 'Templates', href: '#templates' },
   { label: 'Pricing', href: '#how-it-works' },
   // These two pages do not exist yet.
   { label: 'Privacy', href: '#privacy' },

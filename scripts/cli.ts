@@ -6,7 +6,7 @@ import { generate } from '../src/pipeline/generate';
 import { hashOf, newRunId, Run, type Manifest } from '../src/pipeline/run-store';
 import { isTargetSeconds, type TargetSeconds } from '../src/contracts/length';
 import { GeminiPlanner, wordCount } from '../src/providers/planner';
-import { ElevenLabsSpeech, MacSaySpeech, type SpeechProvider } from '../src/providers/speech';
+import { chooseSpeech, ElevenLabsSpeech, MacSaySpeech, type SpeechChoice, type SpeechProvider } from '../src/providers/speech';
 
 // Node 18 resolves "localhost" to IPv6 first; Remotion's local asset server listens on IPv4.
 dns.setDefaultResultOrder('ipv4first');
@@ -24,7 +24,8 @@ Reelwise video pipeline
       Approve the current plan.json (records its hash).
 
   npm run pipeline -- generate --run <id> [--speech elevenlabs|say] [--voice male|female]
-      Voice -> timing -> render -> checks. Default speech: elevenlabs if a key is set, else say.
+      Voice -> timing -> render -> checks. Default: the voice this run or its source used,
+      else elevenlabs (male) if a key is set, else say.
 
   npm run pipeline -- revise --run <id> --scene <scene-id> --request "Make the labels shorter"
       Changes one scene in a new run. The old video stays, and unchanged scenes keep their audio.
@@ -57,8 +58,7 @@ function voiceId(voice: string | undefined): string {
   return need(v === 'male' ? 'ELEVENLABS_VOICE_ID_MALE' : 'ELEVENLABS_VOICE_ID_FEMALE');
 }
 
-function speechProvider(choice: string | undefined, voice?: string): SpeechProvider {
-  const pick = choice ?? (process.env.ELEVENLABS_API_KEY ? 'elevenlabs' : 'say');
+function speechProvider({ provider: pick, voice }: SpeechChoice): SpeechProvider {
   if (pick === 'say') return new MacSaySpeech(process.env.SAY_VOICE?.trim() || undefined);
   if (pick === 'elevenlabs') {
     return new ElevenLabsSpeech(
@@ -111,6 +111,16 @@ function summarize(plan: Plan) {
   plan.scenes.forEach((s, i) => console.log(`  ${i + 1}. [${s.visual.component}] ${s.kicker}: ${s.narration.slice(0, 70)}...`));
 }
 
+/** Remembers the voice in the run, so a revision keeps the narrator and reuses the audio. */
+async function generateWith(run: Run, flags: { speech?: string; voice?: string }) {
+  const speech = chooseSpeech(flags, (await run.manifest()).speech, Boolean(process.env.ELEVENLABS_API_KEY));
+  const provider = speechProvider(speech);
+  await run.updateManifest((m) => {
+    m.speech = speech;
+  });
+  return generate(run, provider);
+}
+
 function report(run: Run, qa: Awaited<ReturnType<typeof generate>>) {
   console.log(`\nDone: ${run.file('output.mp4')}`);
   console.log(`Duration ${qa.media.durationSeconds.toFixed(1)}s, ${(qa.media.bytes / 1e6).toFixed(1)} MB`);
@@ -129,7 +139,7 @@ async function main() {
       console.log(`Run ${run.id} (fixture, auto-approved)`);
       summarize(parsed.plan);
       await approve(run);
-      report(run, await generate(run, speechProvider(flags.speech ?? 'say', flags.voice)));
+      report(run, await generateWith(run, { speech: flags.speech ?? 'say', voice: flags.voice }));
       return;
     }
     case 'plan': {
@@ -148,11 +158,14 @@ async function main() {
       if (!flags.scene || !flags.request) throw new Error('--scene and --request are required');
       const source = new Run(need2(flags.run));
       const before = await source.readJson<Plan>('plan.json');
-      const { topic, targetSeconds } = await source.manifest();
+      const { topic, targetSeconds, speech } = await source.manifest();
       console.log(`Changing scene "${flags.scene}" with Gemini...`);
-      const plan = await planner().reviseScene(before, flags.scene, flags.request);
+      const plan = await planner().reviseScene(before, flags.scene, flags.request, targetSeconds ?? 60);
       const run = await createRun(plan, 'gemini', topic, targetSeconds, source.id);
       await run.copySpeechFrom(source);
+      await run.updateManifest((m) => {
+        m.speech = speech;
+      });
       const was = before.scenes.find((s) => s.id === flags.scene)!;
       const now = plan.scenes.find((s) => s.id === flags.scene)!;
       console.log(`Voice for this scene: ${was.narration === now.narration ? 'unchanged, will be reused' : 'changed, will be made again'}`);
@@ -166,7 +179,7 @@ async function main() {
     }
     case 'generate': {
       const run = new Run(need2(flags.run));
-      report(run, await generate(run, speechProvider(flags.speech, flags.voice)));
+      report(run, await generateWith(run, flags));
       return;
     }
     case 'status': {

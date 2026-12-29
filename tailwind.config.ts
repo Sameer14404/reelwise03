@@ -1,4 +1,5 @@
 import type { Config } from 'tailwindcss';
+import plugin from 'tailwindcss/plugin';
 
 /** Design tokens copied from the Stitch project "Reelwise AI Video Landing Page". */
 const config: Config = {
@@ -76,6 +77,14 @@ const config: Config = {
       },
     },
   },
+  plugins: [
+    // Phones and tablets without much height, where the sign-in photo would push the button off the screen.
+    plugin(({ addVariant }) => {
+      addVariant('short', '@media (max-width: 1023px) and (max-height: 700px)');
+      addVariant('shorter', '@media (max-width: 1023px) and (max-height: 600px)');
+      addVariant('phone-landscape', '@media (min-width: 560px) and (max-width: 1023px) and (max-height: 480px)');
+    }),
+  ],
 };
 
 export default config;

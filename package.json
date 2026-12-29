@@ -12,9 +12,11 @@
     "build": "next build",
     "start": "next start",
     "pipeline": "tsx scripts/cli.ts",
+    "users": "tsx --conditions=react-server scripts/users.ts",
     "studio": "remotion studio src/video/index.ts",
     "worker:dev": "wrangler dev --config workers/media/wrangler.jsonc",
-    "test": "vitest run",
+    "test": "vitest run tests/unit",
+    "test:db": "vitest run tests/integration",
     "typecheck": "next typegen && tsc --noEmit && tsc --noEmit -p workers/media"
   },
   "dependencies": {

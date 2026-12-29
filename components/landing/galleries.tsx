@@ -2,14 +2,14 @@ import Image from 'next/image';
 import { Icon } from './icon';
 
 const REELS = [
-  { image: 'reel_space', topic: 'Science', length: '0:60', title: 'How black holes bend time', alt: 'Space explainer reel thumbnail' },
+  { image: 'reel_space', topic: 'Science', length: '1:00', title: 'How black holes bend time', alt: 'Space explainer reel thumbnail' },
   { image: 'reel_brain', topic: 'Health', length: '0:30', title: 'Why sleep resets memory', alt: 'Human brain neural pathways reel thumbnail' },
-  { image: 'reel_finance', topic: 'Finance', length: '0:60', title: 'The math of compounding', alt: 'Compound interest investing reel thumbnail' },
-  { image: 'reel_climate', topic: 'Science', length: '0:90', title: 'Where ocean currents turn', alt: 'Climate currents reel thumbnail' },
-  { image: 'reel_coding', topic: 'Tech', length: '0:60', title: 'Inside a modern compiler', alt: 'Compiler architecture coding reel thumbnail' },
-  { image: 'reel_history', topic: 'History', length: '0:90', title: 'How Roman aqueducts worked', alt: 'Roman aqueduct engineering reel thumbnail' },
+  { image: 'reel_finance', topic: 'Finance', length: '1:00', title: 'The math of compounding', alt: 'Compound interest investing reel thumbnail' },
+  { image: 'reel_climate', topic: 'Science', length: '1:30', title: 'Where ocean currents turn', alt: 'Climate currents reel thumbnail' },
+  { image: 'reel_coding', topic: 'Tech', length: '1:00', title: 'Inside a modern compiler', alt: 'Compiler architecture coding reel thumbnail' },
+  { image: 'reel_history', topic: 'History', length: '1:30', title: 'How Roman aqueducts worked', alt: 'Roman aqueduct engineering reel thumbnail' },
   { image: 'reel_business', topic: 'Business', length: '0:30', title: 'Pricing tiers that convert', alt: 'Startup pricing tiers business reel thumbnail' },
-  { image: 'reel_physics', topic: 'Tech', length: '0:60', title: 'Qubits explained visually', alt: 'Quantum computing qubits reel thumbnail' },
+  { image: 'reel_physics', topic: 'Tech', length: '1:00', title: 'Qubits explained visually', alt: 'Quantum computing qubits reel thumbnail' },
 ];
 
 const TEMPLATES = [

@@ -14,6 +14,15 @@ export interface SpeechProvider {
   speak(req: SpeechRequest): Promise<SceneSpeech>;
 }
 
+export type SpeechChoice = { provider: string; voice?: string };
+
+/** Flags win, then what the run used before, then ElevenLabs if there is a key. */
+export function chooseSpeech(flags: { speech?: string; voice?: string }, saved: SpeechChoice | undefined, hasKey: boolean): SpeechChoice {
+  // Asking for a voice means ElevenLabs: the offline one has no male or female choice.
+  const provider = flags.speech ?? (flags.voice ? undefined : saved?.provider) ?? (hasKey ? 'elevenlabs' : 'say');
+  return provider === 'elevenlabs' ? { provider, voice: (flags.voice ?? saved?.voice ?? 'male').toLowerCase() } : { provider };
+}
+
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 
 /** Real voice + measured character timings from ElevenLabs. */

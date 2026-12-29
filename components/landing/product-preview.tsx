@@ -16,7 +16,7 @@ const SCENES = [
   { time: '0:10–0:22', type: 'Big stat', text: 'Light needs 299,792 km per second to escape, yet inside the horizon it bends inward.' },
   { time: '0:22–0:36', type: 'Flow', text: 'Massive star collapses, mass concentrates, spacetime curves into a steep gravity well.' },
   { time: '0:36–0:48', type: 'Comparison', text: 'One hour near the horizon can equal years passing for an observer watching from afar.' },
-  { time: '0:48–0:60', type: 'Takeaway', text: 'Time isn’t a fixed metronome—gravity sets the pace wherever you stand.' },
+  { time: '0:48–1:00', type: 'Takeaway', text: 'Time isn’t a fixed metronome—gravity sets the pace wherever you stand.' },
 ];
 
 /** A static picture of the studio, built in HTML so it stays sharp. */
@@ -43,7 +43,7 @@ export function ProductPreview() {
               </span>
               <span className="font-label text-label-md text-text-secondary">How black holes bend time</span>
               <span className="rounded-full bg-surface-chip px-2.5 py-0.5 font-mono text-mono-sm text-on-surface-chip">
-                0:60
+                1:00
               </span>
             </div>
             <Link
@@ -111,7 +111,7 @@ export function ProductPreview() {
                 <div className="absolute inset-0 bg-gradient-to-t from-surface-dark/90 via-surface-dark/20 to-surface-dark/55" />
                 <div className="relative z-10 flex items-center justify-between">
                   <span className="rounded-full bg-surface-dark/70 px-2.5 py-1 font-mono text-mono-sm text-on-surface-dark">
-                    0:04 / 0:60
+                    0:04 / 1:00
                   </span>
                   <Icon name="volume_up" className="text-lg text-on-surface-dark" />
                 </div>

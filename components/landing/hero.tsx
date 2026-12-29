@@ -3,7 +3,7 @@ import Link from 'next/link';
 
 const NAV = [
   { label: 'Create', href: '#product-preview' },
-  { label: 'Templates', href: '#made-with-reelwise' },
+  { label: 'Templates', href: '#templates' },
   { label: 'Pricing', href: '#how-it-works' },
 ];
 const navLink = 'font-label text-label-lg text-on-surface-dark transition-opacity duration-state-change hover:opacity-80';
@@ -45,15 +45,13 @@ export function Hero() {
             </a>
           ))}
         </nav>
-        <div className="flex items-center gap-gutter-md whitespace-nowrap max-sm:gap-gutter-xs">
-          <Link href="/sign-in" className={`${navLink} px-gutter-sm py-2`}>
-            Log in
-          </Link>
+        {/* No sign-up button: accounts are invite-only. */}
+        <div className="flex items-center whitespace-nowrap">
           <Link
             href="/sign-in"
             className={`inline-flex items-center justify-center rounded-full border border-on-surface-dark/20 bg-primary px-gutter-lg py-2.5 max-sm:px-5 font-label text-label-lg text-on-primary transition-transform duration-state-change ease-state-change hover:opacity-90 active:scale-95 ${focusRing}`}
           >
-            Sign up
+            Log in
           </Link>
         </div>
       </header>

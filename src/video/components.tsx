@@ -3,6 +3,7 @@ import { interpolate, useCurrentFrame } from 'remotion';
 import type { IconName } from '../contracts/icons';
 import type { TimelineScene } from '../contracts/timeline';
 import { binarySearchSteps, type Visual } from '../contracts/plan';
+import { fitFontSize } from './fit';
 import { SceneIcon } from './icons';
 import { revealFrame, rise, useEmphasis, useReveal } from './motion';
 import { theme } from './theme';
@@ -62,16 +63,17 @@ export const TitleScene: React.FC<Props<'title'>> = ({ scene, visual }) => {
 export const BigStatScene: React.FC<Props<'bigStat'>> = ({ scene, visual }) => {
   const value = useReveal(scene, 'value');
   const label = useReveal(scene, 'label', 12);
-  const shown = visual.value * value;
   const decimals = Number.isInteger(visual.value) ? 0 : 1;
   const icon = useReveal(scene, '__icon__');
+  const format = (n: number) =>
+    `${visual.prefix ?? ''}${n.toLocaleString('en-IN', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}${visual.suffix ?? ''}`;
+  // Sized for the final number, so it does not change while counting up.
+  const fontSize = fitFontSize(format(visual.value), 900, 260);
   return (
     <div style={{ ...column, textAlign: 'center' }}>
       {visual.icon ? <IconDisc name={visual.icon} size={220} p={icon} /> : null}
-      <div style={{ ...rise(value), fontSize: 260, fontWeight: 700, color: theme.teal, lineHeight: 1 }}>
-        {visual.prefix ?? ''}
-        {shown.toLocaleString('en-IN', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}
-        {visual.suffix ?? ''}
+      <div style={{ ...rise(value), fontSize, whiteSpace: 'nowrap', fontWeight: 700, color: theme.teal, lineHeight: 1 }}>
+        {format(visual.value * value)}
       </div>
       <div style={{ ...rise(label), marginTop: 40, fontSize: 58, fontWeight: 500, lineHeight: 1.25, color: theme.ink }}>
         {visual.label}

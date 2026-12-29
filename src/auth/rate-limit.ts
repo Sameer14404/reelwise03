@@ -1,0 +1,49 @@
+import 'server-only';
+import { createHmac } from 'node:crypto';
+import { readConfig } from '../config/env';
+import { newId } from '../contracts/ids';
+import { database } from '../db/client';
+import { DomainError } from '../domain/errors';
+
+const WINDOW_MS = 15 * 60 * 1000;
+/** The email-wide limit only stops guessing spread over many addresses; it is high so that few can trigger it. */
+const LIMITS = { 'sign-in:email-ip': 5, 'sign-in:ip': 30, 'sign-in:email': 100 } as const;
+type Action = keyof typeof LIMITS;
+
+type Bucket = {
+  _id: string; schemaVersion: 1; subjectHash: string; action: Action; windowStart: Date; count: number;
+  expiresAt: Date; createdAt: Date; updatedAt: Date;
+};
+const buckets = () => database().collection<Bucket>('rateLimitBuckets');
+
+/** Emails and IP addresses are stored only as keyed hashes. */
+const key = (action: Action, subject: string, now: number) => ({
+  subjectHash: createHmac('sha256', readConfig('auth').BETTER_AUTH_SECRET).update(`${action}\n${subject}`).digest('hex'),
+  action,
+  windowStart: new Date(Math.floor(now / WINDOW_MS) * WINDOW_MS),
+});
+
+/** Counts the attempt before the password is checked, so parallel guesses cannot slip past the limit. */
+export async function takeAttempt(action: Action, subject: string, now = Date.now()) {
+  const id = key(action, subject, now);
+  const at = new Date(now);
+  const windowEnd = id.windowStart.getTime() + WINDOW_MS;
+  const change = {
+    $inc: { count: 1 },
+    $set: { updatedAt: at },
+    $setOnInsert: { _id: newId('rlb'), schemaVersion: 1 as const, createdAt: at, expiresAt: new Date(windowEnd + WINDOW_MS) },
+  };
+  const run = () => buckets().findOneAndUpdate(id, change, { upsert: true, returnDocument: 'after' });
+  // Two first attempts at once can both try to insert; the loser simply tries again.
+  const bucket = await run().catch((e: { code?: number }) => (e.code === 11000 ? run() : Promise.reject(e)));
+  if (bucket!.count > LIMITS[action]) {
+    throw new DomainError('RATE_LIMITED', 429, 'Too many attempts. Please try again later.', true, {
+      retryAfterSeconds: Math.ceil((windowEnd - now) / 1000),
+    });
+  }
+}
+
+/** Only failures count, so a success hands its attempt back. */
+export async function returnAttempt(action: Action, subject: string, now = Date.now()) {
+  await buckets().updateOne({ ...key(action, subject, now), count: { $gt: 0 } }, { $inc: { count: -1 } });
+}
