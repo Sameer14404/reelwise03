@@ -24,6 +24,7 @@
     "@remotion/bundler": "4.0.552",
     "@remotion/cli": "4.0.552",
     "@remotion/google-fonts": "4.0.552",
+    "@remotion/player": "4.0.552",
     "@remotion/renderer": "4.0.552",
     "better-auth": "1.7.32",
     "dotenv": "18.0.10",

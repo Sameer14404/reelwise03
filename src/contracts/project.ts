@@ -9,6 +9,7 @@ export type ProjectView = {
   revision: number;
   conversationId: string;
   activeJobId: string | null;
+  hasStoryboard: boolean;
   flags: ProjectFlags;
   createdAt: string;
   updatedAt: string;

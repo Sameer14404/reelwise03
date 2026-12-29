@@ -7,9 +7,9 @@ The order and details of each part are in [BUILD_PLAN.md](BUILD_PLAN.md).
 
 ## Now
 
-- **Waiting on Sameer:** test the Idea screen fixes and the dashboard (Part 3) and sign-in (Part 2), watch the three Part 1 videos, and choose Indian English voices (see [Open questions](#open-questions)).
-- **Waiting for design approval:** the Storyboard (Part 4) is in Stitch: review, creating, changes and mobile. Next to design: Video (Part 5). Settings can wait until after Part 5.
-- **Code:** everything up to the Idea screen is on `dev` and pushed. `main` is behind and has none of the sign-in, dashboard or Idea screen work.
+- **Waiting on Sameer:** test the Storyboard (Part 4), the dashboard (Part 3) and sign-in (Part 2), watch the three Part 1 videos, and choose Indian English voices (see [Open questions](#open-questions)).
+- **Next to design:** Video (Part 5). Settings can wait until after Part 5.
+- **Code:** everything up to the Storyboard is committed on `dev`. `main` is behind and has none of the sign-in, dashboard, Idea screen or Storyboard work.
 
 ## Parts
 
@@ -18,10 +18,10 @@ The order and details of each part are in [BUILD_PLAN.md](BUILD_PLAN.md).
 | Landing page | Done | Real testimonials, Privacy and Terms (Part 10) |
 | 1. Prove the video quality | Built, needs approval | Sameer watches the three videos and approves them |
 | 2. Accounts and sign-in | Built and reviewed, needs testing | Manual testing |
-| 3. Dashboard and projects | In progress | Dashboard and Idea screen are built and reviewed; they need manual testing. Settings needs a design, then building |
-| 4. Storyboard | Designed, needs approval | Approve the Stitch design, then build. Today it is a placeholder screen; Inngest is connected but has no jobs |
+| 3. Dashboard and projects | In progress | The Idea screen passed Sameer's testing. The dashboard needs manual testing. Settings needs a design, then building |
+| 4. Storyboard | Built and reviewed, needs testing | Manual testing. Writing runs in the web server, not in Inngest yet (see Open questions) |
 | 5. Generate, preview and download | Not started | Placeholder screen; needs a Cloudflare R2 account |
-| 6. Changes by chat | Not started | Brainstorming was built early, with the Idea screen. One-scene changes work from the command line only |
+| 6. Changes by chat | Not started | Brainstorming and storyboard changes were built early. Changes to a finished video are left |
 | 7. Put it online | Not started | Needs a Vercel account |
 | 8. More visuals | Not started | Labeled diagram, chart and timeline scenes |
 | 9. Instagram | Not started | The plan says to start the Meta developer setup during Part 2 |
@@ -42,6 +42,8 @@ All three use the real Gemini plan and ElevenLabs voice, and passed the automati
 ## Open questions
 
 - **Voices:** the Idea design shows Indian English narrators, but the two connected ElevenLabs voices are British, so the screen says "British English". To change them: choose two voices in ElevenLabs, put their IDs in `.env`, then update the labels in `src/contracts/draft.ts` and the samples in `public/audio/voices/`. Some library voices need a paid plan.
+- **Storyboard background work:** the AI writes in the web server after the page has its answer, so closing the tab is fine. If the server itself restarts in that minute, the screen says it failed and offers "Try again". The build plan asks for Inngest, which would continue by itself. Making a video takes minutes, so Inngest is needed in Part 5; the storyboard can move with it.
+- The Storyboard has parts without a Stitch design: the animated preview, the fact check, "No storyboard yet" and "That did not work", the "you changed your idea" and "changed in another tab" messages, the short or long narration messages, the approved state, and changes on phones. Approve them, or update Stitch. (Sameer approved the full script window.)
 - The Idea screen has parts without a Stitch design: the "not saved", "changed in another tab" and "too long" messages, the open Notes box, Undo after using an idea, Brainstorm on phones and tablets, and the page for wrong links. Approve them, or update Stitch.
 - Should invited people create their own account? "Create account" and "Invite needed" are designed in Stitch but not built. Today accounts are added with `npm run users`. "Invite needed" would also reveal whether an email is on the invite list.
 - The dashboard has two Stitch versions. The newer one, with the sidebar, was built; the older top-bar screens can be removed from Stitch.
@@ -50,7 +52,7 @@ All three use the real Gemini plan and ElevenLabs voice, and passed the automati
 
 ## Checks
 
-Last run December 29, 2026: type checks, 29 unit tests, 32 database tests and the production build all passed. The Idea screen and dashboard were also checked in a real browser on desktop, tablet and phone sizes, including one real AI brainstorm. Run `tests/integration/outage.test.ts` by itself: it measures time and can fail when the computer is busy.
+Last run December 29, 2026: type checks, 50 unit tests, 47 database tests and the production build all passed. The Storyboard, Idea screen and dashboard were also checked in a real browser, with real AI storyboards and changes. The Storyboard was looked at on desktop, tablet and phone sizes. Run `tests/integration/outage.test.ts` by itself: it measures time and can fail when the computer is busy.
 
 ## Work log
 
@@ -58,6 +60,9 @@ Newest first. Add an entry when something is finished.
 
 ### December 29, 2026
 
+- **Storyboard code review:** fixed five problems. Asking the AI to move scenes now really moves them. The browser's Back button no longer makes an approved storyboard look unapproved. A database failure at the wrong moment can no longer block writing it again. Approve stops when saving brought in text from another tab that you have not seen. Undo no longer claims to undo a change that another tab already approved.
+- **Storyboard preview and fact check:** clicking a scene's picture plays it large, with captions and estimated timing but no voice yet. "Check facts" lets the AI look for mistakes in every scene; it can search the web, but decides itself whether to. Each doubtful statement is marked with the reason and a better version, and "Correct with AI" fixes it with Keep and Undo. It can miss mistakes, so it never blocks approval, and the screen says so.
+- **Storyboard (Part 4):** built from the four Stitch designs. "Create storyboard" writes the script and scenes with AI in about 20 seconds, and it can be cancelled. Each scene shows a real preview drawn by the video code, its narration and an estimated time. Narration saves automatically, and edits in two tabs are combined scene by scene. "Ask for changes" works on one scene or the whole storyboard, with Keep and Undo. Approving stores a locked copy that later edits cannot change. If the idea changes afterwards, the screen says so and offers to write it again; nothing is replaced without asking. "Approve and make video" opens the Part 5 placeholder.
 - **Idea screen manual testing (first round):** fixed what Sameer found. Undo always returns to your own topic, however many ideas you try. When two tabs conflict, both versions are shown side by side and the one you do not keep can be brought back. A video is named after its topic until you name it yourself. Renaming works on phones and tablets. Closed notes say how much is in them. The "too long" message is next to its box. The AI limit says how many minutes are left. Wrong or deleted links show a page with a "Back to your videos" button.
 - **Idea screen code review:** renaming a video before its first save no longer changes its topic. The topic of an example is now saved when the video is created.
 - **Idea screen (Part 3):** built from the four Stitch designs. Topic, audience, notes, length and narrator with samples, all saved automatically. It keeps what was typed when offline or signed out, and asks which version to keep when another tab changed it. "Brainstorm with AI" suggests three ideas in about 3 seconds; ideas are not stored, so they are gone after a reload. "Create storyboard" opens the Part 4 placeholder.

@@ -10,14 +10,18 @@ import type { Draft } from './drafts';
 import { DomainError, notFound } from './errors';
 
 /** What the user typed on the Idea screen lives in `drafts`. */
-type Project = OwnedDoc & {
+export type Project = OwnedDoc & {
   schemaVersion: 1;
   title: string;
   /** The name follows the topic until someone chooses one. Missing on projects made before this existed. */
   autoTitle?: boolean;
   revision: number;
   conversationId: string;
+  /** The AI task that is running now. Only one at a time. */
   activeJobId: string | null;
+  /** The latest storyboard task, kept after it ends so its outcome can be shown. */
+  storyboardJobId?: string;
+  hasStoryboard?: boolean;
   flags: ProjectFlags;
   createdAt: Date;
   updatedAt: Date;
@@ -25,7 +29,7 @@ type Project = OwnedDoc & {
 
 export const projectTitle = z.string().trim().min(1).max(100);
 
-const projects = (owner: OwnerContext) => owned<Project>(owner, 'projects');
+export const projects = (owner: OwnerContext) => owned<Project>(owner, 'projects');
 
 const view = (p: Project): ProjectView => ({
   id: p._id,
@@ -33,6 +37,7 @@ const view = (p: Project): ProjectView => ({
   revision: p.revision,
   conversationId: p.conversationId,
   activeJobId: p.activeJobId,
+  hasStoryboard: p.hasStoryboard ?? false,
   flags: p.flags,
   createdAt: p.createdAt.toISOString(),
   updatedAt: p.updatedAt.toISOString(),
@@ -109,13 +114,18 @@ export async function touchProject(owner: OwnerContext, id: string, autoTitle?: 
   return findProject(owner, id);
 }
 
-/** Parts 4 and 5 must also stop its jobs and remove its storyboards and files. */
+/** A running AI task finds its project gone and stores nothing. Part 5 must also remove files. */
 export async function deleteProject(owner: OwnerContext, id: string, expectedRevision: number): Promise<void> {
   const { deletedCount } = await projects(owner).deleteOne({ _id: id, revision: expectedRevision });
   const project = deletedCount ? null : await findProject(owner, id);
   if (project) throw changedElsewhere(project);
   // Also when it was already gone, in case an earlier delete stopped halfway.
-  await owned(owner, 'drafts').deleteOne({ _id: id });
+  await Promise.all([
+    owned(owner, 'drafts').deleteOne({ _id: id }),
+    owned(owner, 'storyboards').deleteOne({ _id: id }),
+    owned<OwnedDoc & { projectId: string }>(owner, 'jobs').deleteMany({ projectId: id }),
+    owned<OwnedDoc & { projectId: string }>(owner, 'approvals').deleteMany({ projectId: id }),
+  ]);
   if (!deletedCount) throw notFound();
 }
 

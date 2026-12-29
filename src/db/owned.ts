@@ -25,5 +25,6 @@ export function owned<T extends OwnedDoc>({ ownerId }: OwnerContext, name: Colle
       return collection.updateOne(mine(filter), change);
     },
     deleteOne: (filter: Filter<T>) => collection.deleteOne(mine(filter)),
+    deleteMany: (filter: Filter<T>) => collection.deleteMany(mine(filter)),
   };
 }

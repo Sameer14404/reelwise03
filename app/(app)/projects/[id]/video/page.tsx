@@ -10,7 +10,7 @@ export default async function VideoPage({ params }: { params: Promise<{ id: stri
   return (
     <main className="flex max-w-none flex-col gap-6 px-4 pb-10 pt-4 lg:pl-5 lg:pr-page-margin lg:pt-6">
       <ProjectHeader project={{ id, title, revision }} step="video" />
-      <PlaceholderScreen title="Video" purpose="Generation progress, then the player, caption edits and revisions." />
+      <PlaceholderScreen title="Video" purpose="Making the video is not built yet. An approved storyboard is kept, and this screen will turn it into a video." />
     </main>
   );
 }

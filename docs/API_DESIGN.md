@@ -249,6 +249,19 @@ Response `data` is DraftView with `revision:4`, saved fields, current validation
 | S07 POST `/api/projects/:id/draft/restore` **K** | Same as S06; creates working copy from earlier snapshot | 200 DraftView | REVISION_CONFLICT, HASH_MISMATCH |
 | S08 POST `/api/projects/:id/revisions` **K** | `{source:{kind:'storyboard'\|'video',id,hash},expectedDraftRevision,instruction:string(1..4000),sceneId?:string}` | 202 JobView reference | SOURCE_CHANGED, PROJECT_BUSY, INVALID_SCENE |
 
+**Built so far (Part 4)**, simpler than the table above. A project has one working storyboard with a revision, instead of candidates that are applied:
+
+| Endpoint | Request | Result |
+|---|---|---|
+| GET `/api/projects/:id/storyboard` | — | `{board, job: {stage: idea\|script\|scenes} \| null, failed}` |
+| POST `/api/projects/:id/storyboard` | `{replace}` | 202 when the AI starts, 200 when it is already running or there is a storyboard and `replace` is false |
+| PATCH `/api/projects/:id/storyboard` | `{expectedRevision, changes: {sceneId: narration}}` | the storyboard; 409 with `details.current` |
+| POST `…/storyboard/cancel` | — | as GET |
+| POST `…/storyboard/changes` | `{expectedRevision, instruction, sceneId?}` | `{board, summary}`; the change stays `pending` until decided |
+| PATCH `…/storyboard/changes` | `{expectedRevision, keep}` | the storyboard; undo restores only what the AI changed, and gives 409 when the change was already kept by an approval |
+| POST `…/storyboard/facts` | `{expectedRevision}` | the storyboard with `facts: {findings: [{sceneId, claim, problem, fix}], current}`; the revision stays the same |
+| POST `…/storyboard/approve` | `{expectedRevision}` | the storyboard with `approved: true`; repeating it makes no second approval |
+
 One project conversation is created with the project; its ID is returned in ProjectView and DraftView as `conversationId`. Persist the user message and job acceptance atomically; write one deduplicated assistant result tied to job ID. No model-generated message can issue a publish command.
 
 S03/S08 save immutable candidates. They never silently overwrite edits made while AI ran. UI applies a result with S06 against the revision it currently displays. If that revision no longer matches, show compare/reload. Applying changes the working draft and current selected storyboard pointer; it does not generate audio. Restoring does not undo schedules or delete later versions.

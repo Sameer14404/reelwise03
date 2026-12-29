@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, Pencil } from 'lucide-react';
+import { ArrowLeft, Check, Pencil } from 'lucide-react';
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 import { RenameDialog, type NamedVideo } from './video-dialogs';
@@ -13,7 +13,7 @@ const STEPS = [
 ] as const;
 
 /** From the Stitch "Idea" screens: the video's name, what the page wants to say about saving, and the four steps. */
-export function ProjectHeader({ project, step, children }: { project: NamedVideo; step: (typeof STEPS)[number]['slug']; children?: ReactNode }) {
+export function ProjectHeader({ project, step, hasStoryboard = false, children }: { project: NamedVideo; step: (typeof STEPS)[number]['slug']; hasStoryboard?: boolean; children?: ReactNode }) {
   const [renaming, setRenaming] = useState(false);
   const now = STEPS.findIndex(({ slug }) => slug === step);
   const number = 'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[14px]';
@@ -61,12 +61,12 @@ export function ProjectHeader({ project, step, children }: { project: NamedVideo
                     <span className={`${number} bg-on-primary/20`}>{i + 1}</span>
                     {text}
                   </span>
-                ) : i < now ? (
+                ) : i < now || (hasStoryboard && slug === 'storyboard') ? (
                   <Link
                     href={`/projects/${project.id}/${slug}`}
                     className={`${shape} border border-outline-strong bg-surface-card transition-colors duration-state-change hover:bg-surface-muted focus-visible:outline-primary`}
                   >
-                    <span className={`${number} sm:bg-outline`}>{i + 1}</span>
+                    <span className={`${number} sm:bg-outline`}>{i < now ? <Check size={16} aria-hidden="true" /> : i + 1}</span>
                     {text}
                   </Link>
                 ) : (

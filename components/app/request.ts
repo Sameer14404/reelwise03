@@ -5,17 +5,17 @@ type Failure = { error: string; code?: string; details?: Record<string, unknown>
  * An ended session goes to sign-in, except in the background, where that would throw away what is on the screen.
  */
 export async function send<T>(
-  method: 'POST' | 'PATCH' | 'DELETE',
+  method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
   url: string,
   body: unknown,
   headers: Record<string, string> = {},
   { background = false } = {},
 ): Promise<{ data: T } | Failure> {
-  const json = JSON.stringify(body);
+  const json = body === undefined ? undefined : JSON.stringify(body);
   let response: Response;
   try {
     // Lets a small save finish even if the tab closes. Browsers allow 64 KB, at most 3 bytes per character.
-    const keepalive = background && json.length < 20_000;
+    const keepalive = background && json !== undefined && json.length < 20_000;
     response = await fetch(url, { method, headers: { 'Content-Type': 'application/json', ...headers }, body: json, keepalive });
   } catch {
     return { error: 'Could not reach Reelwise. Check your connection and try again.' };

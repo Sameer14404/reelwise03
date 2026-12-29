@@ -1,10 +1,12 @@
 'use client';
 
-import { ArrowRight, CircleAlert, CircleCheck, LoaderCircle, Minus, Plus, Sparkles } from 'lucide-react';
+import { ArrowRight, Minus, Plus, Sparkles } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from 'react';
-import { Modal } from '@/components/app/modal';
 import { ProjectHeader } from '@/components/app/project-header';
+import { send } from '@/components/app/request';
+import { messageBox, SaveFailed, SaveStatus, smallButton } from '@/components/app/save-status';
+import { SidePanel, useWide } from '@/components/app/side-panel';
 import type { NamedVideo } from '@/components/app/video-dialogs';
 import { LIMITS, shorten, VOICES, type DraftContent, type DraftView, type Idea, type TextField } from '@/src/contracts/draft';
 import { TARGET_SECONDS } from '@/src/contracts/length';
@@ -13,15 +15,13 @@ import { draftSaver, FIELDS, type DraftSaver, type SaveState } from './draft-sav
 import { Narrator } from './narrator';
 
 const EXAMPLES = ['How do vaccines work?', 'Why is the sea salty?', 'What is inflation?'];
-const WIDE = '(min-width: 1280px)';
 
 const field =
   'w-full rounded-lg border border-[#8A857B] bg-surface px-3.5 text-base placeholder:text-text-secondary focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary aria-[invalid=true]:border-red-700 sm:px-4';
 const fieldLabel = 'font-label text-[15px] font-semibold';
-const small = 'min-h-[44px] rounded-full border border-outline-strong bg-surface-card px-4 text-label-lg transition-colors duration-state-change hover:bg-surface-muted focus-visible:outline-primary';
 
 /** From the Stitch screens "Idea", "Idea blank", "Idea brainstorm" and "Idea (Mobile)". */
-export function IdeaScreen({ project, draft }: { project: NamedVideo; draft: DraftView }) {
+export function IdeaScreen({ project, draft, hasStoryboard }: { project: NamedVideo; draft: DraftView; hasStoryboard: boolean }) {
   const router = useRouter();
   const [saver] = useState(() => draftSaver(project.id, draft));
   const { content, save, title, other } = useSyncExternalStore(saver.subscribe, saver.read, saver.read);
@@ -35,11 +35,12 @@ export function IdeaScreen({ project, draft }: { project: NamedVideo; draft: Dra
 
   const chat = useBrainstorm(project.id, content);
   const [brainstorming, setBrainstorming] = useState(false);
-  const wide = useSyncExternalStore(watchWide, () => window.matchMedia(WIDE).matches, () => true);
+  const wide = useWide();
   const [notesOpen, setNotesOpen] = useState(content.notes !== '');
   const [replaced, setReplaced] = useState<string>();
   const [opening, startOpening] = useTransition();
   const [checking, setChecking] = useState(false);
+  const [problem, setProblem] = useState<string>();
   const topic = useRef<HTMLTextAreaElement>(null);
   const brainstormButton = useRef<HTMLButtonElement>(null);
 
@@ -70,20 +71,23 @@ export function IdeaScreen({ project, draft }: { project: NamedVideo; draft: Dra
     brainstormButton.current?.focus();
   }
 
+  /** Starts the AI, unless there is a storyboard already: then it only opens. Nothing is ever replaced from here. */
   async function createStoryboard() {
     setChecking(true);
-    const saved = await saver.flush();
+    setProblem(undefined);
+    if (await saver.flush()) {
+      const started = await send('POST', `/api/projects/${project.id}/storyboard`, { replace: false });
+      if ('error' in started) setProblem(started.error);
+      else startOpening(() => router.push(`/projects/${project.id}/storyboard`));
+    }
     setChecking(false);
-    if (saved) startOpening(() => router.push(`/projects/${project.id}/storyboard`));
   }
-
-  const panel = <Brainstorm chat={chat} onUse={use} onClose={closeBrainstorm} />;
 
   return (
     <main className={`max-w-none px-4 pb-28 pt-4 sm:pb-16 lg:pl-5 lg:pr-page-margin lg:pt-6 ${side ? 'xl:pr-[396px]' : ''}`}>
       <div className={`mx-auto flex flex-col gap-5 lg:gap-6 ${side ? '' : 'max-w-4xl'}`}>
-        <ProjectHeader project={project} step="idea">
-          <SaveStatus save={save} />
+        <ProjectHeader project={project} step="idea" hasStoryboard={hasStoryboard}>
+          <SaveStatus kind={save.kind} />
         </ProjectHeader>
         <SaveProblem save={save} content={content} saver={saver} />
         {other && save.kind !== 'conflict' && <OtherVersion saver={saver} />}
@@ -236,6 +240,9 @@ export function IdeaScreen({ project, draft }: { project: NamedVideo; draft: Dra
           </Card>
         </div>
 
+        <p role="alert" className="text-center text-[14px] text-red-700 empty:hidden sm:text-right">
+          {problem}
+        </p>
         <div className="flex items-center justify-center gap-4 sm:justify-end sm:pt-2">
           <p id="next-hint" className="text-center text-[14px] text-text-secondary">
             {save.kind === 'invalid' ? save.message : save.kind === 'conflict' ? 'Choose a version to continue' : blank ? 'Add a topic to continue' : 'You review everything before the video is made.'}
@@ -248,39 +255,20 @@ export function IdeaScreen({ project, draft }: { project: NamedVideo; draft: Dra
               aria-describedby="next-hint"
               className="inline-flex min-h-[48px] items-center justify-center gap-2 whitespace-nowrap rounded-full border border-primary bg-primary px-gutter-lg text-[15px] text-on-primary transition-transform duration-state-change ease-state-change hover:opacity-90 focus-visible:outline-primary active:scale-95 disabled:cursor-not-allowed disabled:border-outline-strong disabled:bg-surface-muted disabled:text-text-secondary disabled:opacity-100 disabled:active:scale-100 max-sm:w-full"
             >
-              Create storyboard
+              {hasStoryboard ? 'Open storyboard' : checking || opening ? 'Starting…' : 'Create storyboard'}
               <ArrowRight size={18} aria-hidden="true" />
             </button>
           </div>
         </div>
       </div>
 
-      {side && (
-        <aside
-          aria-label="Brainstorm with AI"
-          onKeyDown={(event) => event.key === 'Escape' && closeBrainstorm()}
-          className="fixed bottom-4 right-4 top-4 z-20 w-[360px] overflow-hidden rounded-xl border border-outline bg-surface-card shadow-[0_16px_40px_-10px_rgba(11,11,11,0.16)]"
-        >
-          {panel}
-        </aside>
-      )}
-      {brainstorming && !wide && (
-        <Modal
-          label="Brainstorm with AI"
-          onClose={() => setBrainstorming(false)}
-          className="m-0 ml-auto h-dvh max-h-none w-full max-w-none bg-surface-card text-on-surface-card backdrop:bg-surface-dark/55 sm:w-[400px]"
-        >
-          {panel}
-        </Modal>
+      {brainstorming && (
+        <SidePanel label="Brainstorm with AI" wide={wide} onClose={closeBrainstorm}>
+          <Brainstorm chat={chat} onUse={use} onClose={closeBrainstorm} />
+        </SidePanel>
       )}
     </main>
   );
-}
-
-function watchWide(listener: () => void) {
-  const query = window.matchMedia(WIDE);
-  query.addEventListener('change', listener);
-  return () => query.removeEventListener('change', listener);
 }
 
 const Card = ({ className, children }: { className: string; children: ReactNode }) => (
@@ -307,18 +295,6 @@ const TooLong = ({ field, text }: { field: TextField; text: string }) => (
   </p>
 );
 
-function SaveStatus({ save }: { save: SaveState }) {
-  const [Icon, text] =
-    save.kind === 'saved' ? ([CircleCheck, 'Saved'] as const) : save.kind === 'saving' ? ([LoaderCircle, 'Saving…'] as const) : ([CircleAlert, 'Not saved'] as const);
-  const bad = save.kind !== 'saved' && save.kind !== 'saving';
-  return (
-    <p className={`flex items-center gap-1.5 text-[14px] ${bad ? 'text-red-700' : 'text-text-secondary'}`}>
-      <Icon size={16} aria-hidden="true" className={bad ? '' : `text-on-surface ${save.kind === 'saving' ? 'motion-safe:animate-spin' : ''}`} />
-      {text}
-    </p>
-  );
-}
-
 const NAMES: Record<keyof DraftContent, string> = {
   topic: 'Topic', audience: 'Who is it for?', notes: 'Notes', targetSeconds: 'Video length', voicePreset: 'Narrator',
 };
@@ -328,39 +304,10 @@ function shown(name: keyof DraftContent, content: DraftContent): string {
   return content[name];
 }
 
-const box = 'flex flex-col gap-3 rounded-lg border bg-surface-card px-4 py-3 text-body-md';
-
-/** Says why something is not saved, and what to do about it. Text that is too long is explained next to its box instead. */
+/** Text that is too long is explained next to its box instead. */
 function SaveProblem({ save, content, saver }: { save: SaveState; content: DraftContent; saver: DraftSaver }) {
   if (save.kind === 'conflict') return <Conflict theirs={save.theirs} mine={content} saver={saver} />;
-  const failed = save.kind === 'failed' ? save : null;
-  const message =
-    failed?.code === 'UNAUTHENTICATED'
-      ? 'You have been signed out. Sign in again in a new tab, then come back and try again.'
-      : failed?.code === 'NOT_FOUND'
-        ? 'This video was deleted, so changes can no longer be saved.'
-        : failed && `Your last change is not saved. ${failed.message}`;
-  return (
-    <div role="alert" className="empty:hidden">
-      {failed && (
-        <div className={`${box} border-red-700 sm:flex-row sm:items-center sm:justify-between`}>
-          <p>{message}</p>
-          {failed.code !== 'NOT_FOUND' && (
-            <div className="flex shrink-0 flex-wrap gap-2">
-              {failed.code === 'UNAUTHENTICATED' && (
-                <a href="/sign-in" target="_blank" className={`${small} inline-flex items-center`}>
-                  Sign in
-                </a>
-              )}
-              <button type="button" onClick={() => void saver.flush()} className={small}>
-                Try again
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  );
+  return <SaveFailed failed={save.kind === 'failed' ? save : null} onRetry={() => void saver.flush()} />;
 }
 
 /** Shows both versions of everything that differs, so the choice is not a guess. */
@@ -375,7 +322,7 @@ function Conflict({ theirs, mine, saver }: { theirs: DraftContent; mine: DraftCo
     </div>
   );
   return (
-    <section aria-label="Choose a version" className={`${box} border-red-700`}>
+    <section aria-label="Choose a version" className={`${messageBox} border-red-700`}>
       <p role="alert">This video was changed in another tab. Which version do you want to keep?</p>
       {FIELDS.filter((name) => mine[name] !== theirs[name]).map((name) => (
         <div key={name} className="flex flex-col gap-1.5">
@@ -387,10 +334,10 @@ function Conflict({ theirs, mine, saver }: { theirs: DraftContent; mine: DraftCo
         </div>
       ))}
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => saver.resolve('mine')} className={small}>
+        <button type="button" onClick={() => saver.resolve('mine')} className={smallButton}>
           Keep this tab
         </button>
-        <button type="button" onClick={() => saver.resolve('theirs')} className={small}>
+        <button type="button" onClick={() => saver.resolve('theirs')} className={smallButton}>
           Keep the other tab
         </button>
       </div>
@@ -401,13 +348,13 @@ function Conflict({ theirs, mine, saver }: { theirs: DraftContent; mine: DraftCo
 /** After choosing, the other version is one click away, until it is dismissed or the page is reloaded. */
 function OtherVersion({ saver }: { saver: DraftSaver }) {
   return (
-    <div role="status" className={`${box} border-outline-strong sm:flex-row sm:items-center sm:justify-between`}>
+    <div role="status" className={`${messageBox} border-outline-strong sm:flex-row sm:items-center sm:justify-between`}>
       <p>The version you did not keep is still here if you need it.</p>
       <div className="flex shrink-0 flex-wrap gap-2">
-        <button type="button" onClick={() => saver.swap()} className={small}>
+        <button type="button" onClick={() => saver.swap()} className={smallButton}>
           Switch versions
         </button>
-        <button type="button" onClick={() => saver.forgetOther()} className={small}>
+        <button type="button" onClick={() => saver.forgetOther()} className={smallButton}>
           Dismiss
         </button>
       </div>

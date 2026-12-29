@@ -41,7 +41,7 @@ Return ONLY a JSON object with this shape:
   "scenes": [
     {
       "id": "hook",
-      "kicker": "<=35 chars, tiny label above the visual",
+      "kicker": "<=35 chars, a short title that says what happens in this scene, like The Sun lifts water up. Never all capitals",
       "narration": "what the voice says in this scene, plain spoken English",
       "visual": { ...one component from the catalog... },
       "events": [
@@ -84,10 +84,21 @@ function buildPrompt(input: PlanInput): string {
 }
 
 export class GeminiPlanner {
-  constructor(readonly apiKey: string, readonly model: string) {}
+  /** `onStage` follows the first answer: "script" when it starts to arrive, "scenes" from the first visual. */
+  constructor(
+    readonly apiKey: string,
+    readonly model: string,
+    private readonly options: { signal?: AbortSignal; onStage?: (stage: 'script' | 'scenes') => void } = {},
+  ) {}
 
   private call(prompt: string): Promise<string> {
-    return geminiJson(this, prompt);
+    const { signal, onStage } = this.options;
+    let stage: 'script' | 'scenes' | undefined;
+    const onText = (text: string) => {
+      const now = text.includes('"visual"') ? 'scenes' : 'script';
+      if (now !== stage) onStage!((stage = now));
+    };
+    return geminiJson(this, prompt, { signal, onText: onStage && onText });
   }
 
   /** The result is schema-, cue- and length-checked before anyone pays for a voice. */
@@ -102,30 +113,43 @@ export class GeminiPlanner {
 
   /** Changes one scene. Every other scene is kept exactly as it was, whatever the model returns. */
   async reviseScene(plan: Plan, sceneId: string, request: string, targetSeconds: number): Promise<Plan> {
+    return (await this.change(plan, request, targetSeconds, sceneId)).plan;
+  }
+
+  /** Changes one scene, or the whole plan when no scene is given. `summary` says what was done, in the model's words. */
+  async change(plan: Plan, request: string, targetSeconds: number, sceneId?: string): Promise<{ plan: Plan; summary: string }> {
     const index = plan.scenes.findIndex((s) => s.id === sceneId);
-    if (index < 0) throw new Error(`no scene "${sceneId}"; scenes: ${plan.scenes.map((s) => s.id).join(', ')}`);
+    if (sceneId !== undefined && index < 0) throw new Error(`no scene "${sceneId}"; scenes: ${plan.scenes.map((s) => s.id).join(', ')}`);
     const { minWords, maxWords } = wordBudget(targetSeconds);
     const before = wordCount(plan);
+    const answer =
+      sceneId === undefined
+        ? ['You edit the plan of a short vertical explainer video.', CATALOG, SHAPE, 'Return the whole changed plan. Copy every scene the request does not touch exactly, with the same "id".']
+        : ['You edit one scene of a short vertical explainer video.', CATALOG, 'Return ONLY the JSON object of the changed scene, same shape and same "id".'];
     const prompt = [
-      'You edit one scene of a short vertical explainer video.',
-      CATALOG,
-      'Return ONLY the JSON object of the changed scene, same shape and same "id". Every cue phrase must be copied exactly from its narration.',
-      'Do what the request asks and nothing else. If it is only about visuals, keep the narration exactly the same, character for character.',
+      ...answer,
+      'Also add a top-level "summary": one short, friendly sentence in plain English that says what you changed, or why you could not. Never mention cues, events, ids or JSON.',
+      'Every cue phrase must be copied exactly from the narration of its scene.',
+      'Do what the request asks and nothing else. If it is only about visuals, keep the narration exactly the same, character for character. If it is about wording, difficulty, tone, length or examples, rewrite the narration, and the on-screen text to match.',
       `If the narration changes, keep the whole plan's narration between ${minWords} and ${maxWords} words. It has ${before} now.`,
       `Whole plan, for context:\n${JSON.stringify(plan)}`,
-      `Scene to change: ${sceneId}`,
+      sceneId === undefined ? '' : `Scene to change: ${sceneId}`,
       `Request: ${request}`,
-    ].join('\n');
-    return this.ask(prompt, (json) => {
+    ].filter(Boolean).join('\n');
+    let summary = '';
+    const changed = await this.ask(prompt, (json) => {
+      const { summary: said, ...content } = json as Record<string, unknown>;
+      summary = typeof said === 'string' ? said.trim().slice(0, 300) : '';
       const scenes: unknown[] = [...plan.scenes];
-      scenes[index] = { ...(json as object), id: sceneId };
-      const result = parsePlan({ ...plan, scenes });
+      if (sceneId !== undefined) scenes[index] = { ...content, id: sceneId };
+      const result = parsePlan(sceneId === undefined ? { ...content, title: plan.title, voicePreset: plan.voicePreset } : { ...plan, scenes });
       if (!result.ok) return result;
       // A plan that was already too long or short may still be edited, as long as it gets no worse.
       const issue = lengthIssue(result.plan, targetSeconds);
       const off = (words: number) => Math.max(minWords - words, words - maxWords, 0);
       return issue && off(wordCount(result.plan)) > off(before) ? { ok: false, issues: [issue] } : result;
     });
+    return { plan: changed, summary };
   }
 
   /** One call plus at most one repair attempt. */

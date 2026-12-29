@@ -8,5 +8,5 @@ export default async function IdeaPage({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   const project = await requirePageProject(id, 'idea');
   const draft = await readDraft({ ownerId: (await pageSession())!.user.id }, id);
-  return <IdeaScreen key={id} project={{ id, title: project.title, revision: project.revision }} draft={draft} />;
+  return <IdeaScreen key={id} project={{ id, title: project.title, revision: project.revision }} draft={draft} hasStoryboard={project.hasStoryboard} />;
 }
