@@ -144,6 +144,34 @@ export const changedScenes = (before: Plan, after: Plan) =>
 export const planChanged = (before: Plan, after: Plan) =>
   changedScenes(before, after).length > 0 || before.scenes.map((s) => s.id).join() !== after.scenes.map((s) => s.id).join();
 
+/**
+ * Combines two sets of changes to the same plan, scene by scene. Where both changed the same thing in a different way, `theirs`
+ * wins and it is named: `scenes` by ID, `order` for moved, added or removed scenes.
+ */
+export function mergePlans(base: Plan, mine: Plan, theirs: Plan): { plan: Plan; clash: { scenes: string[]; order: boolean } } {
+  const ids = (plan: Plan) => plan.scenes.map((s) => s.id).join();
+  const find = (plan: Plan, id: string) => plan.scenes.find((s) => s.id === id);
+  const changedIn = (plan: Plan, id: string) => !equal(find(plan, id), find(base, id));
+  const moved = { mine: ids(mine) !== ids(base), theirs: ids(theirs) !== ids(base) };
+  // A scene that I removed and they edited must not disappear.
+  const losesEdit = base.scenes.some((s) => !find(mine, s.id) && find(theirs, s.id) && changedIn(theirs, s.id));
+  const order = moved.mine && ids(mine) !== ids(theirs) && (moved.theirs || losesEdit);
+  const scenes: string[] = [];
+  const merged = (moved.mine && !order ? mine : theirs).scenes.map(({ id }) => {
+    const [m, t] = [find(mine, id), find(theirs, id)];
+    if (!m || !t) return (t ?? m)!;
+    if (!changedIn(mine, id) || equal(m, t)) return t;
+    if (changedIn(theirs, id)) {
+      scenes.push(id);
+      return t;
+    }
+    return m;
+  });
+  // I edited a scene that they removed.
+  for (const { id } of mine.scenes) if (find(base, id) && !find(theirs, id) && changedIn(mine, id) && !scenes.includes(id)) scenes.push(id);
+  return { plan: { ...theirs, scenes: merged }, clash: { scenes, order } };
+}
+
 /** What is said and shown. Not the cues: those can be repaired without changing any fact. */
 const content = (s: Scene) => JSON.stringify([s.kicker, s.narration.trim(), s.visual]);
 

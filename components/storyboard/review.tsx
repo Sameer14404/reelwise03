@@ -12,6 +12,7 @@ import { SidePanel, useWide } from '@/components/app/side-panel';
 import type { NamedVideo } from '@/components/app/video-dialogs';
 import { VOICES } from '@/src/contracts/draft';
 import type { Scene } from '@/src/contracts/plan';
+import type { Step } from '@/src/contracts/project';
 import { describeVisual, narrationProblem, sceneSeconds, totalSeconds, type Finding, type StoryboardView } from '@/src/contracts/storyboard';
 import { ChangesPanel, type Turn } from './changes-panel';
 import { storyboardSaver } from './storyboard-saver';
@@ -20,10 +21,10 @@ import { storyboardSaver } from './storyboard-saver';
 const ScenePreview = dynamic(() => import('./scene-preview'), { ssr: false });
 const ScenePlayer = dynamic(() => import('./scene-player'), { ssr: false });
 
-type Props = { project: NamedVideo; board: StoryboardView; rewriteProblem?: string; rewriting: boolean; onRewrite: () => void };
+type Props = { project: NamedVideo; open: Step[]; board: StoryboardView; rewriteProblem?: string; rewriting: boolean; onRewrite: () => void };
 
 /** From the Stitch screens "Storyboard", "Storyboard changes" and "Storyboard (Mobile)". */
-export function Review({ project, board: loaded, rewriteProblem, rewriting, onRewrite }: Props) {
+export function Review({ project, open, board: loaded, rewriteProblem, rewriting, onRewrite }: Props) {
   const router = useRouter();
   const [saver] = useState(() => storyboardSaver(project.id, loaded));
   const { board, text, save } = useSyncExternalStore(saver.subscribe, saver.read, saver.read);
@@ -141,8 +142,10 @@ export function Review({ project, board: loaded, rewriteProblem, rewriting, onRe
       setBusy('approving');
       setApproveProblem(undefined);
       const result = await act<StoryboardView>('POST', 'approve', {}, (d) => d);
+      if ('error' in result) return setBusy(undefined), setApproveProblem(result.error);
+      // If this fails, the Video page offers to start it, so opening that page is right either way.
+      await send('POST', `/api/projects/${project.id}/video`, {}, {}, { background: true });
       setBusy(undefined);
-      if ('error' in result) return setApproveProblem(result.error);
     }
     startOpening(() => router.push(`/projects/${project.id}/video`));
   }
@@ -161,7 +164,7 @@ export function Review({ project, board: loaded, rewriteProblem, rewriting, onRe
   return (
     <main className={`max-w-none px-4 pt-4 sm:pb-4 lg:pl-5 lg:pr-page-margin lg:pt-6 ${side ? 'xl:pr-[396px]' : ''}`}>
       <div className={`mx-auto flex flex-col gap-5 lg:gap-6 ${side ? '' : 'max-w-4xl'}`}>
-        <ProjectHeader project={project} step="storyboard">
+        <ProjectHeader project={project} step="storyboard" open={open}>
           <SaveStatus kind={save.kind} />
         </ProjectHeader>
         <SaveFailed failed={save.kind === 'failed' ? save : null} onRetry={() => void saver.flush()} />

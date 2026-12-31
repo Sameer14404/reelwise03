@@ -13,6 +13,7 @@ import type { OwnerContext } from './context';
 import { readDraft } from './drafts';
 import { DomainError, notFound } from './errors';
 import { projects, touchProject } from './projects';
+import { endTask, FAILED, refuseIfBusy, settleTasks } from './tasks';
 
 /** What the storyboard was written from. The narrator is not part of it: another voice reads the same words. */
 type Source = { topic: string; audience: string; notes: string; targetSeconds: TargetSeconds };
@@ -49,13 +50,12 @@ type Job = OwnedDoc & {
   expiresAt: Date;
 };
 
-const boards = (owner: OwnerContext) => owned<Storyboard>(owner, 'storyboards');
+export const boards = (owner: OwnerContext) => owned<Storyboard>(owner, 'storyboards');
 const jobs = (owner: OwnerContext) => owned<Job>(owner, 'jobs');
-const approvals = (owner: OwnerContext) => owned<Approval>(owner, 'approvals');
+export const approvals = (owner: OwnerContext) => owned<Approval>(owner, 'approvals');
 
 const AI_MS = 100_000;
 const JOB_MS = 130_000;
-const FAILED = 'The storyboard could not be written. Your idea is safe, so please try again.';
 
 const sourceOf = ({ topic, audience, notes, targetSeconds }: Source): Source => ({
   topic: topic.trim(), audience: audience.trim(), notes: notes.trim(), targetSeconds,
@@ -96,14 +96,9 @@ async function loadBoard(owner: OwnerContext, projectId: string) {
 }
 
 export async function readStoryboard(owner: OwnerContext, projectId: string): Promise<StoryboardState> {
+  await settleTasks(owner, projectId);
   const { project, board, draft } = await load(owner, projectId);
-  let job = project.storyboardJobId ? await jobs(owner).findOne({ _id: project.storyboardJobId }) : null;
-  if (job && isActive(job) && job.expiresAt.getTime() < Date.now()) {
-    await end(owner, job, 'failed', FAILED);
-    job = await jobs(owner).findOne({ _id: job._id });
-  }
-  // Ending a task takes two writes. If the second one failed, the project would wait for the ended task forever.
-  if (job && !isActive(job) && project.activeJobId === job._id) await release(owner, job);
+  const job = project.storyboardJobId ? await jobs(owner).findOne({ _id: project.storyboardJobId }) : null;
   // The task may have finished between the two reads above.
   if (job?.state === 'succeeded' && !board) return readStoryboard(owner, projectId);
   return {
@@ -115,18 +110,6 @@ export async function readStoryboard(owner: OwnerContext, projectId: string): Pr
 
 const isActive = (job: Job) => job.state === 'running' || job.state === 'saving';
 
-/** Lets the project start another task. */
-const release = (owner: OwnerContext, job: Pick<Job, '_id' | 'projectId'>) =>
-  projects(owner).updateOne({ _id: job.projectId, activeJobId: job._id }, { $set: { activeJobId: null } });
-
-/** Ends a task once. False if it had already ended. */
-async function end(owner: OwnerContext, job: Pick<Job, '_id' | 'projectId'>, state: 'succeeded' | 'failed' | 'cancelled', error: string | null = null) {
-  const from = state === 'cancelled' ? ['running' as const] : ['running' as const, 'saving' as const];
-  const { matchedCount } = await jobs(owner).updateOne({ _id: job._id, state: { $in: from } }, { $set: { state, error } });
-  if (matchedCount) await release(owner, job);
-  return matchedCount > 0;
-}
-
 /**
  * Starts writing in the background and returns the task's ID, for `writeStoryboard`. Null when there is nothing to start:
  * a task is already running, or there is a storyboard and `replace` is false.
@@ -135,6 +118,7 @@ export async function startStoryboard(owner: OwnerContext, projectId: string, re
   // Also ends a task that got stuck.
   const state = await readStoryboard(owner, projectId);
   if (state.job || (state.board && !replace)) return null;
+  await refuseIfBusy(owner, projectId, 'storyboard');
   const draft = await readDraft(owner, projectId);
   if (!draft.topic.trim()) throw new DomainError('INVALID_DRAFT', 422, 'Add a topic first.');
   await takeAttempt('storyboard:owner', owner.ownerId);
@@ -149,6 +133,7 @@ export async function startStoryboard(owner: OwnerContext, projectId: string, re
   const { matchedCount } = await projects(owner).updateOne({ _id: projectId, activeJobId: null }, { $set: { activeJobId: _id, storyboardJobId: _id } });
   if (matchedCount) return _id;
   await jobs(owner).deleteOne({ _id });
+  await refuseIfBusy(owner, projectId, 'storyboard');
   return null;
 }
 
@@ -175,24 +160,24 @@ export async function writeStoryboard(owner: OwnerContext, jobId: string): Promi
       await Promise.all([boards(owner).deleteOne({ _id: projectId }), jobs(owner).deleteOne({ _id: jobId })]);
       return;
     }
-    await end(owner, job, 'succeeded');
+    await endTask(owner, job, 'succeeded');
   } catch (e) {
     console.error(`Storyboard ${jobId} failed: ${reason(e)}`);
-    await end(owner, job, 'failed', FAILED);
+    await endTask(owner, job, 'failed', FAILED.storyboard);
   }
 }
 
 /** Only the kind of problem: the rest of a message can repeat what the user wrote. */
-const reason = (e: unknown) => (e instanceof Error ? `${e.name} ${e.message.split(':')[0]}` : 'unknown error');
+export const reason = (e: unknown) => (e instanceof Error ? `${e.name} ${e.message.split(':')[0]}` : 'unknown error');
 
-function planner(options: { onStage?: (stage: 'script' | 'scenes') => void } = {}) {
+export function planner(options: { onStage?: (stage: 'script' | 'scenes') => void } = {}) {
   const { GEMINI_API_KEY, GEMINI_MODEL } = readConfig('planner');
   return new GeminiPlanner(GEMINI_API_KEY, GEMINI_MODEL, { ...options, signal: AbortSignal.timeout(AI_MS) });
 }
 
 export async function cancelStoryboard(owner: OwnerContext, projectId: string): Promise<void> {
   const { project } = await load(owner, projectId);
-  if (project.activeJobId && project.activeJobId === project.storyboardJobId) await end(owner, { _id: project.activeJobId, projectId }, 'cancelled');
+  if (project.activeJobId && project.activeJobId === project.storyboardJobId) await endTask(owner, { _id: project.activeJobId, projectId, type: 'storyboard' }, 'cancelled');
 }
 
 /** Saves only if nobody else did since `board` was read. */

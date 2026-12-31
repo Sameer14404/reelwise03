@@ -1,7 +1,7 @@
 'use client';
 
 import {
-  CircleAlert, CircleCheck, Clock, Ellipsis, FilePenLine, Globe, Hourglass, Pencil, Rows2, SquareArrowOutUpRight, Trash2,
+  CircleAlert, CircleCheck, Clock, Download, Ellipsis, FilePenLine, Globe, Hourglass, Pencil, Rows2, SquareArrowOutUpRight, Trash2,
   type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -9,7 +9,8 @@ import { useState, type MouseEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { Handle, Modal, sheet } from '@/components/app/modal';
 import { dialogBody, dialogCard, pill, Problem, RenameDialog, secondary, useChange, type NamedVideo } from '@/components/app/video-dialogs';
-import type { ProjectStatus } from '@/src/contracts/project';
+import type { ProjectStatus, Step } from '@/src/contracts/project';
+import { clock, videoFile } from '@/src/contracts/video';
 
 const STATUS: Record<ProjectStatus, { label: string; icon: LucideIcon }> = {
   creating: { label: 'Creating', icon: Hourglass },
@@ -23,20 +24,20 @@ const STATUS: Record<ProjectStatus, { label: string; icon: LucideIcon }> = {
 const menuItem =
   'flex min-h-[48px] w-full items-center gap-3 rounded-md px-2 text-left font-label text-label-lg transition-colors duration-state-change focus-visible:outline-primary sm:min-h-[40px] sm:gap-gutter-sm sm:px-gutter-md';
 
-type Video = NamedVideo & { status: ProjectStatus; edited: string };
+type Video = NamedVideo & { status: ProjectStatus; edited: string; /** The page to open. */ step: Step; file: { id: string; seconds: number } | null };
 
-/** From the Stitch dashboard cards. Covers, lengths and progress arrive with real videos in Part 5. */
+/** From the Stitch dashboard cards. The cover is a picture from the finished video. */
 export function VideoCard({ video }: { video: Video }) {
   const [open, setOpen] = useState<'menu' | 'rename' | 'delete' | null>(null);
   const [spot, setSpot] = useState({ x: 0, y: 0 });
   const close = () => setOpen(null);
   const { label, icon: Icon } = STATUS[video.status];
   const draft = video.status === 'draft';
-  const href = `/projects/${video.id}/idea`;
+  const href = `/projects/${video.id}/${video.step}`;
 
   function openMenu(event: MouseEvent<HTMLButtonElement>) {
     const button = event.currentTarget.getBoundingClientRect();
-    const [width, height] = [192, 150];
+    const [width, height] = [192, video.file ? 190 : 150];
     const below = button.bottom + 4;
     setSpot({
       x: Math.max(8, button.right - width),
@@ -48,8 +49,18 @@ export function VideoCard({ video }: { video: Video }) {
   return (
     <article className="relative flex h-full flex-col rounded-xl border border-outline bg-surface-card p-2.5 text-on-surface-card shadow-[0_12px_32px_-8px_rgba(11,11,11,0.08)] sm:p-3.5">
       <div
-        className={`relative flex aspect-[9/16] items-center justify-center overflow-hidden rounded-lg ${draft ? 'border border-outline bg-surface' : 'bg-surface-dark'}`}
+        className={`relative flex aspect-[9/16] items-center justify-center overflow-hidden rounded-lg ${draft ? 'border border-outline bg-surface' : video.file ? 'bg-[#F5EFE3]' : 'bg-surface-dark'}`}
       >
+        {video.file && (
+          // eslint-disable-next-line @next/next/no-img-element -- private, and already the right size
+          <img src={videoFile(video.id, video.file.id, 'poster.jpg')} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+        )}
+        {video.file && (
+          <span className="absolute bottom-2 right-2 rounded-full bg-surface-dark px-2 py-0.5 font-mono text-[14px] tabular-nums text-on-primary sm:bottom-2.5 sm:right-2.5">
+            <span className="sr-only">Length </span>
+            {clock(video.file.seconds)}
+          </span>
+        )}
         <span
           className={`absolute left-2 top-2 inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[14px] leading-tight sm:left-2.5 sm:top-2.5 sm:px-2.5 ${
             draft ? 'border border-outline bg-surface-chip' : video.status === 'attention' ? 'bg-red-700 text-on-primary' : 'bg-surface-card'
@@ -99,6 +110,12 @@ export function VideoCard({ video }: { video: Video }) {
               <SquareArrowOutUpRight size={18} aria-hidden="true" />
               Open
             </Link>
+            {video.file && (
+              <a href={`${videoFile(video.id, video.file.id, 'video.mp4')}?download`} download onClick={close} className={`${menuItem} hover:bg-surface-muted`}>
+                <Download size={18} aria-hidden="true" />
+                Download
+              </a>
+            )}
             <button type="button" onClick={() => setOpen('rename')} className={`${menuItem} hover:bg-surface-muted`}>
               <Pencil size={18} aria-hidden="true" />
               Rename

@@ -3,13 +3,14 @@
 What is done, what we are working on, and what comes next. Update this file whenever a piece of work is finished.
 The order and details of each part are in [BUILD_PLAN.md](BUILD_PLAN.md).
 
-**Last updated:** December 29, 2026
+**Last updated:** December 31, 2026
 
 ## Now
 
 - **Waiting on Sameer:** test the Storyboard (Part 4), the dashboard (Part 3) and sign-in (Part 2), watch the three Part 1 videos, and choose Indian English voices (see [Open questions](#open-questions)).
-- **Next to design:** Video (Part 5). Settings can wait until after Part 5.
-- **Code:** everything up to the Storyboard is committed on `dev`. `main` is behind and has none of the sign-in, dashboard, Idea screen or Storyboard work.
+- **Waiting for design approval:** the ten Publish screens in Stitch (Part 9).
+- **Next to design:** Settings.
+- **Code:** everything up to the Video screen is committed and pushed to `dev`. `main` is behind and has none of the sign-in, dashboard, Idea screen, Storyboard or Video work.
 
 ## Parts
 
@@ -20,11 +21,11 @@ The order and details of each part are in [BUILD_PLAN.md](BUILD_PLAN.md).
 | 2. Accounts and sign-in | Built and reviewed, needs testing | Manual testing |
 | 3. Dashboard and projects | In progress | The Idea screen passed Sameer's testing. The dashboard needs manual testing. Settings needs a design, then building |
 | 4. Storyboard | Built and reviewed, needs testing | Manual testing. Writing runs in the web server, not in Inngest yet (see Open questions) |
-| 5. Generate, preview and download | Not started | Placeholder screen; needs a Cloudflare R2 account |
-| 6. Changes by chat | Not started | Brainstorming and storyboard changes were built early. Changes to a finished video are left |
-| 7. Put it online | Not started | Needs a Vercel account |
+| 5. Generate, preview and download | Done | Tested by Sameer and reviewed. Videos are kept on this Mac until R2 is set up (Part 7) |
+| 6. Changes by chat | Mostly built early | Brainstorming, storyboard changes and changes to a finished video work. Caption styles, voice change and going back to an earlier version are left |
+| 7. Put it online | Not started | Needs a Vercel account, a Cloudflare R2 account for the videos, and another place to render than this Mac |
 | 8. More visuals | Not started | Labeled diagram, chart and timeline scenes |
-| 9. Instagram | Not started | The plan says to start the Meta developer setup during Part 2 |
+| 9. Instagram | Designed, needs approval | Finish the Meta app (Sameer enters the Facebook password), then build Connect, Post now and Schedule. Schedule needs Part 7 |
 | 10. Final testing | Not started | |
 
 Each feature follows four steps: **design in Stitch → develop → manual testing → code review**.
@@ -41,8 +42,12 @@ All three use the real Gemini plan and ElevenLabs voice, and passed the automati
 
 ## Open questions
 
+- **The Mac must stay awake while a video is made.** If it sleeps or shuts down, the screen says it failed and offers "Try again". Finished recordings are kept, so they are not paid for twice.
+- **Older versions of a video are kept but cannot be opened yet.** Should there be a list of versions? It needs a design.
+- The Video screen has parts without a Stitch design: "No video yet", the message that the storyboard changed, choosing a scene in the changes panel, the render progress bar, and changes on phones. Approve them, or update Stitch.
+- Three Video designs are in Stitch but were not used when it was built: "Video failed", "Video review (Mobile)" and "Video approved (Mobile)". Compare the built screens with them.
 - **Voices:** the Idea design shows Indian English narrators, but the two connected ElevenLabs voices are British, so the screen says "British English". To change them: choose two voices in ElevenLabs, put their IDs in `.env`, then update the labels in `src/contracts/draft.ts` and the samples in `public/audio/voices/`. Some library voices need a paid plan.
-- **Storyboard background work:** the AI writes in the web server after the page has its answer, so closing the tab is fine. If the server itself restarts in that minute, the screen says it failed and offers "Try again". The build plan asks for Inngest, which would continue by itself. Making a video takes minutes, so Inngest is needed in Part 5; the storyboard can move with it.
+- **Storyboard background work:** the AI writes in the web server after the page has its answer, so closing the tab is fine. If the server itself restarts in that minute, the screen says it failed and offers "Try again". The build plan asks for Inngest, which would continue by itself. Videos do not need it for now: they are made in a process of their own, which survives a restart of the web server. Decide about Inngest in Part 7.
 - The Storyboard has parts without a Stitch design: the animated preview, the fact check, "No storyboard yet" and "That did not work", the "you changed your idea" and "changed in another tab" messages, the short or long narration messages, the approved state, and changes on phones. Approve them, or update Stitch. (Sameer approved the full script window.)
 - The Idea screen has parts without a Stitch design: the "not saved", "changed in another tab" and "too long" messages, the open Notes box, Undo after using an idea, Brainstorm on phones and tablets, and the page for wrong links. Approve them, or update Stitch.
 - Should invited people create their own account? "Create account" and "Invite needed" are designed in Stitch but not built. Today accounts are added with `npm run users`. "Invite needed" would also reveal whether an email is on the invite list.
@@ -52,11 +57,24 @@ All three use the real Gemini plan and ElevenLabs voice, and passed the automati
 
 ## Checks
 
-Last run December 29, 2026: type checks, 50 unit tests, 47 database tests and the production build all passed. The Storyboard, Idea screen and dashboard were also checked in a real browser, with real AI storyboards and changes. The Storyboard was looked at on desktop, tablet and phone sizes. Run `tests/integration/outage.test.ts` by itself: it measures time and can fail when the computer is busy.
+Last run December 31, 2026: type checks, 55 unit tests, 65 database tests and the production build all passed. The whole Video flow was checked in a real browser with the free Mac voice, and one 67-second video was made with the real ElevenLabs voice in 36 seconds. The Storyboard, Idea screen and dashboard were also checked in a real browser, with real AI storyboards and changes. The Storyboard was looked at on desktop, tablet and phone sizes. Run `tests/integration/outage.test.ts` by itself: it measures time and can fail when the computer is busy.
 
 ## Work log
 
 Newest first. Add an entry when something is finished.
+
+### December 31, 2026
+
+- **Publish design (Part 9):** ten screens in Stitch: connect, publish, schedule, posting, posted, scheduled, problem, and connect, publish and posted on phones. No code yet.
+- **Instagram setup started:** the Meta app form is filled in but the app does not exist yet. We chose Instagram API with Unified Login, which Meta recommends for new apps; it can upload the video directly, so no public web address is needed. `.env` has empty places for `META_APP_ID`, `META_APP_SECRET` and `META_LOGIN_CONFIG_ID`.
+- **Video screen finished (Part 5):** manual testing and code review are done. Two last fixes: making a video no longer leaves temporary files on the Mac, and a long waiting request takes at most two lines on the Video screen.
+- **Video code review:** fixed six problems. The browser's Back button no longer makes an approved video look unapproved. A video whose process died is noticed on the dashboard and the Storyboard too, not only on the Video page. The storyboard and the video now say when one has to wait for the other. Videos are always rendered one after the other. An emoji in a long name no longer breaks the download. (Moving a scene was the sixth; it is also in the manual testing below.)
+- **Video screen manual testing (first round):** fixed nine findings. Asking to move a scene now offers a new version. A new version combines the requests from the chat with approved storyboard edits; if both changed the same scene, nothing is made and the message names the scene. Storyboard edits made while a version is rendering are combined too. Approving the earlier video, or "Not now", clears a failed new version and "Needs attention". The player's buttons are in view on laptops and phones; the bottom bar only sticks on high windows. Chat answers stay in order. Waiting requests and "Try again" are shown on the page itself. A video deleted in another tab says so.
+
+### December 30, 2026
+
+- **Video screen (Part 5):** built from the four Stitch designs. "Approve and make video" records the voice of each scene with ElevenLabs, matches the pictures and captions to it, renders the video and checks the file. It takes well under a minute on Sameer's Mac, shows its progress, can be cancelled, and goes on when the page is closed. A double click makes one video, and a file that fails the checks is never offered. The player jumps to scenes, and the video can be downloaded. "Ask for changes" plans a change with AI, and "Make new version" makes it while the old video stays. The same words are never recorded twice. Approving opens the Publish step. The dashboard shows covers, lengths, "Needs attention" and Download. Only the owner can open the files, which are in the `data/` folder of the project and not in Git.
+- **Larger text:** a scene can have larger text, where it fits. Ask for it in the changes panel.
 
 ### December 29, 2026
 

@@ -11,7 +11,7 @@ const MAX_BODY = 256 * 1024;
 type Reply = { status?: number; data?: unknown; cookies?: string[] };
 
 /** Wraps a private API handler: request id, no caching, origin check on writes, one error format. */
-export function route<Args extends unknown[]>(handler: (request: Request, ...args: Args) => Promise<Reply>) {
+export function route<Args extends unknown[]>(handler: (request: Request, ...args: Args) => Promise<Reply | Response>) {
   return async (request: Request, ...args: Args): Promise<Response> => {
     const requestId = newId('req');
     const headers = new Headers({ 'Cache-Control': 'private, no-store', 'X-Request-Id': requestId });
@@ -19,7 +19,12 @@ export function route<Args extends unknown[]>(handler: (request: Request, ...arg
       if (!['GET', 'HEAD'].includes(request.method) && request.headers.get('origin') !== appOrigin()) {
         throw new DomainError('UNTRUSTED_ORIGIN', 403, 'This request did not come from the app.');
       }
-      const { status = 200, data, cookies = [] } = await handler(request, ...args);
+      const reply = await handler(request, ...args);
+      if (reply instanceof Response) {
+        headers.forEach((value, name) => reply.headers.set(name, value));
+        return reply;
+      }
+      const { status = 200, data, cookies = [] } = reply;
       for (const cookie of cookies) headers.append('Set-Cookie', cookie);
       return status === 204 ? new Response(null, { status, headers }) : Response.json(success(data, requestId), { status, headers });
     } catch (caught) {

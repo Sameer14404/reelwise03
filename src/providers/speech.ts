@@ -44,6 +44,7 @@ export class ElevenLabsSpeech implements SpeechProvider {
       method: 'POST',
       headers: { 'xi-api-key': this.apiKey, 'Content-Type': 'application/json' },
       body: JSON.stringify({ text, model_id: this.model }),
+      signal: AbortSignal.timeout(120_000),
     });
     if (!res.ok) {
       const body = (await res.text()).slice(0, 300);

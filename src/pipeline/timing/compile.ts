@@ -63,6 +63,7 @@ export function compileTimeline(plan: Plan, speech: Map<string, SceneSpeech>, op
       durationFrames,
       audioSrc: s.audioSrc,
       visual: scene.visual,
+      ...(scene.largeText && { largeText: true }),
       events,
       captions: groupCaptions(words, fps, durationFrames),
     };

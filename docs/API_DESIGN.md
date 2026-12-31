@@ -254,7 +254,7 @@ Response `data` is DraftView with `revision:4`, saved fields, current validation
 | Endpoint | Request | Result |
 |---|---|---|
 | GET `/api/projects/:id/storyboard` | — | `{board, job: {stage: idea\|script\|scenes} \| null, failed}` |
-| POST `/api/projects/:id/storyboard` | `{replace}` | 202 when the AI starts, 200 when it is already running or there is a storyboard and `replace` is false |
+| POST `/api/projects/:id/storyboard` | `{replace}` | 202 when the AI starts, 200 when it is already running or there is a storyboard and `replace` is false; 409 `PROJECT_BUSY` while a video is being made |
 | PATCH `/api/projects/:id/storyboard` | `{expectedRevision, changes: {sceneId: narration}}` | the storyboard; 409 with `details.current` |
 | POST `…/storyboard/cancel` | — | as GET |
 | POST `…/storyboard/changes` | `{expectedRevision, instruction, sceneId?}` | `{board, summary}`; the change stays `pending` until decided |
@@ -309,6 +309,18 @@ V05 explicitly approves the bytes shown in the player. ApprovalView.subjectHash 
 V06 creates a short-lived (initially 10-minute) revocable bearer URL at the media gateway. Do not store it as a permanent DB URL. The user must own the asset through an undeleted project; public sample assets are restricted to the configured sample catalog. Expired grant refresh does not restart generation. Raw R2 keys, credentials and alignment download URLs are not returned by ordinary video reads.
 
 Gateway `GET|HEAD /media/:grantToken` supports one byte range with 200/206, appropriate Content-Length, Content-Type, Accept-Ranges and Content-Range; malformed/multiple/unsatisfiable ranges return 416. Expired/revoked/unknown grants return generic 404. Authorization is rechecked for each request. Download uses safe Content-Disposition filename; previews use inline. `Referrer-Policy: no-referrer`, `Cache-Control: private,no-store`. Revocation cannot recall bytes already delivered or stop every in-flight stream.
+
+**Built so far (Part 5)**, simpler than the tables above. A project has one current video and at most one running task:
+
+| Route | Body | Answer |
+|---|---|---|
+| GET `/api/projects/:id/video` | — | `{video, job: {stage: prepare\|narration\|timing\|render\|check, scene, percent} \| null, failed, storyboard: same\|approved\|unapproved}` |
+| POST `/api/projects/:id/video` | — | 202 when it starts from the approved storyboard, 200 when it is running or that approval already has a video; 422 without an approval; 409 `PROJECT_BUSY` while the storyboard is being written, also for a new version from `/changes` |
+| POST `…/video/cancel` | — | as GET |
+| POST `…/video/changes` | `{videoId, instruction, sceneId?}` | `{state, summary, changed}`; the change waits in `video.proposal`, and further requests add to it |
+| PATCH `…/video/changes` | `{videoId, make}` | as GET; makes a new version, or forgets the changes. A new version, also from POST `/video`, combines them with the approved storyboard: 422 if the storyboard has unapproved edits, 409 `CHANGES_CLASH` if both changed the same scene |
+| POST `…/video/approve` | `{videoId}` | as GET; 409 when a newer version exists |
+| GET `…/video/:videoId/video.mp4`, `…/poster.jpg` | — | the file, for its owner only; one byte range (206, 416); `?download` gives it the project's name |
 
 ## 9. Instagram connection
 

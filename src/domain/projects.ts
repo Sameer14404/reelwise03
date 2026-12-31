@@ -7,6 +7,7 @@ import type { ProjectFilter, ProjectFlags, ProjectView } from '../contracts/proj
 import { owned, type OwnedDoc } from '../db/owned';
 import type { OwnerContext } from './context';
 import type { Draft } from './drafts';
+import { projectDir, removeDir } from '../storage/files';
 import { DomainError, notFound } from './errors';
 
 /** What the user typed on the Idea screen lives in `drafts`. */
@@ -22,6 +23,10 @@ export type Project = OwnedDoc & {
   /** The latest storyboard task, kept after it ends so its outcome can be shown. */
   storyboardJobId?: string;
   hasStoryboard?: boolean;
+  /** The latest video task, kept after it ends so its outcome can be shown. */
+  videoJobId?: string;
+  /** The latest finished video. */
+  video?: { id: string; seconds: number; approved: boolean };
   flags: ProjectFlags;
   createdAt: Date;
   updatedAt: Date;
@@ -38,6 +43,8 @@ const view = (p: Project): ProjectView => ({
   conversationId: p.conversationId,
   activeJobId: p.activeJobId,
   hasStoryboard: p.hasStoryboard ?? false,
+  hasVideoStep: p.videoJobId !== undefined,
+  video: p.video ?? null,
   flags: p.flags,
   createdAt: p.createdAt.toISOString(),
   updatedAt: p.updatedAt.toISOString(),
@@ -114,7 +121,7 @@ export async function touchProject(owner: OwnerContext, id: string, autoTitle?: 
   return findProject(owner, id);
 }
 
-/** A running AI task finds its project gone and stores nothing. Part 5 must also remove files. */
+/** A running task finds its project gone, stores nothing and removes the files it made. */
 export async function deleteProject(owner: OwnerContext, id: string, expectedRevision: number): Promise<void> {
   const { deletedCount } = await projects(owner).deleteOne({ _id: id, revision: expectedRevision });
   const project = deletedCount ? null : await findProject(owner, id);
@@ -123,10 +130,12 @@ export async function deleteProject(owner: OwnerContext, id: string, expectedRev
   await Promise.all([
     owned(owner, 'drafts').deleteOne({ _id: id }),
     owned(owner, 'storyboards').deleteOne({ _id: id }),
+    owned<OwnedDoc & { projectId: string }>(owner, 'videos').deleteMany({ projectId: id }),
     owned<OwnedDoc & { projectId: string }>(owner, 'jobs').deleteMany({ projectId: id }),
     owned<OwnedDoc & { projectId: string }>(owner, 'approvals').deleteMany({ projectId: id }),
   ]);
   if (!deletedCount) throw notFound();
+  await removeDir(projectDir(id));
 }
 
 const changedElsewhere = (project: ProjectView) =>

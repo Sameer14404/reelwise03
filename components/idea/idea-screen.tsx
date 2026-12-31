@@ -10,6 +10,7 @@ import { SidePanel, useWide } from '@/components/app/side-panel';
 import type { NamedVideo } from '@/components/app/video-dialogs';
 import { LIMITS, shorten, VOICES, type DraftContent, type DraftView, type Idea, type TextField } from '@/src/contracts/draft';
 import { TARGET_SECONDS } from '@/src/contracts/length';
+import type { Step } from '@/src/contracts/project';
 import { Brainstorm, useBrainstorm } from './brainstorm';
 import { draftSaver, FIELDS, type DraftSaver, type SaveState } from './draft-saver';
 import { Narrator } from './narrator';
@@ -21,7 +22,8 @@ const field =
 const fieldLabel = 'font-label text-[15px] font-semibold';
 
 /** From the Stitch screens "Idea", "Idea blank", "Idea brainstorm" and "Idea (Mobile)". */
-export function IdeaScreen({ project, draft, hasStoryboard }: { project: NamedVideo; draft: DraftView; hasStoryboard: boolean }) {
+export function IdeaScreen({ project, draft, open }: { project: NamedVideo; draft: DraftView; open: Step[] }) {
+  const hasStoryboard = open.includes('storyboard');
   const router = useRouter();
   const [saver] = useState(() => draftSaver(project.id, draft));
   const { content, save, title, other } = useSyncExternalStore(saver.subscribe, saver.read, saver.read);
@@ -86,7 +88,7 @@ export function IdeaScreen({ project, draft, hasStoryboard }: { project: NamedVi
   return (
     <main className={`max-w-none px-4 pb-28 pt-4 sm:pb-16 lg:pl-5 lg:pr-page-margin lg:pt-6 ${side ? 'xl:pr-[396px]' : ''}`}>
       <div className={`mx-auto flex flex-col gap-5 lg:gap-6 ${side ? '' : 'max-w-4xl'}`}>
-        <ProjectHeader project={project} step="idea" hasStoryboard={hasStoryboard}>
+        <ProjectHeader project={project} step="idea" open={open}>
           <SaveStatus kind={save.kind} />
         </ProjectHeader>
         <SaveProblem save={save} content={content} saver={saver} />

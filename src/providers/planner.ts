@@ -117,7 +117,7 @@ export class GeminiPlanner {
   }
 
   /** Changes one scene, or the whole plan when no scene is given. `summary` says what was done, in the model's words. */
-  async change(plan: Plan, request: string, targetSeconds: number, sceneId?: string): Promise<{ plan: Plan; summary: string }> {
+  async change(plan: Plan, request: string, targetSeconds: number, sceneId?: string, future = false): Promise<{ plan: Plan; summary: string }> {
     const index = plan.scenes.findIndex((s) => s.id === sceneId);
     if (sceneId !== undefined && index < 0) throw new Error(`no scene "${sceneId}"; scenes: ${plan.scenes.map((s) => s.id).join(', ')}`);
     const { minWords, maxWords } = wordBudget(targetSeconds);
@@ -128,7 +128,8 @@ export class GeminiPlanner {
         : ['You edit one scene of a short vertical explainer video.', CATALOG, 'Return ONLY the JSON object of the changed scene, same shape and same "id".'];
     const prompt = [
       ...answer,
-      'Also add a top-level "summary": one short, friendly sentence in plain English that says what you changed, or why you could not. Never mention cues, events, ids or JSON.',
+      `Also add a top-level "summary": one short, friendly sentence in plain English that says what you ${future ? 'will change, starting with "I will", and whether the words and voice stay the same' : 'changed'}, or why you could not. Never mention cues, events, ids or JSON.`,
+      'A scene may have "largeText": true, for bigger text and labels on the screen. Set it when larger text is asked for, and remove it for normal size. There are no other sizes, colours, fonts or positions, so say so when asked for one.',
       'Every cue phrase must be copied exactly from the narration of its scene.',
       'Do what the request asks and nothing else. If it is only about visuals, keep the narration exactly the same, character for character. If it is about wording, difficulty, tone, length or examples, rewrite the narration, and the on-screen text to match.',
       `If the narration changes, keep the whole plan's narration between ${minWords} and ${maxWords} words. It has ${before} now.`,

@@ -6,17 +6,17 @@ import { useEffect, useState } from 'react';
 import { ProjectHeader } from '@/components/app/project-header';
 import { send } from '@/components/app/request';
 import { smallButton } from '@/components/app/save-status';
+import { useRefreshOnBack } from '@/components/app/use-refresh-on-back';
 import type { NamedVideo } from '@/components/app/video-dialogs';
+import type { Step } from '@/src/contracts/project';
 import type { StoryboardState } from '@/src/contracts/storyboard';
 import { Creating } from './creating';
 import { Review } from './review';
 
 const POLL_MS = 1500;
-/** By project: when the server read the storyboard that this page was last opened with. */
-const opened = new Map<string, number>();
 
 /** Shows the AI at work, the storyboard, or how to get one. */
-export function StoryboardScreen({ project, initial }: { project: NamedVideo; initial: StoryboardState }) {
+export function StoryboardScreen({ project, open, initial }: { project: NamedVideo; open: Step[]; initial: StoryboardState }) {
   const router = useRouter();
   const url = `/api/projects/${project.id}/storyboard`;
   const [state, setState] = useState(initial);
@@ -30,13 +30,7 @@ export function StoryboardScreen({ project, initial }: { project: NamedVideo; in
   const [problem, setProblem] = useState<string>();
   const { board, job, failed } = state;
 
-  // The browser's Back button shows the page as it was first loaded, so ask for the latest version.
-  const loadedAt = initial.board?.asOf;
-  useEffect(() => {
-    if (loadedAt === undefined) return;
-    if (opened.get(project.id) === loadedAt) router.refresh();
-    opened.set(project.id, loadedAt);
-  }, [loadedAt, project.id, router]);
+  useRefreshOnBack(url, initial.board?.asOf);
 
   const working = job !== null;
   useEffect(() => {
@@ -79,12 +73,12 @@ export function StoryboardScreen({ project, initial }: { project: NamedVideo; in
   }
 
   if (board && !job) {
-    return <Review project={project} board={board} rewriteProblem={problem ?? failed ?? undefined} rewriting={busy} onRewrite={() => void start(true)} />;
+    return <Review project={project} open={open} board={board} rewriteProblem={problem ?? failed ?? undefined} rewriting={busy} onRewrite={() => void start(true)} />;
   }
   return (
     <main className="max-w-none px-4 pb-16 pt-4 lg:pl-5 lg:pr-page-margin lg:pt-6">
       <div className="mx-auto flex max-w-4xl flex-col gap-5 lg:gap-6">
-        <ProjectHeader project={project} step="storyboard" />
+        <ProjectHeader project={project} step="storyboard" open={open} />
         {job ? (
           <Creating stage={job.stage} problem={problem} cancelling={busy} onCancel={() => void cancel()} />
         ) : (

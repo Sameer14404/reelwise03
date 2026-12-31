@@ -180,6 +180,8 @@ The storyboard content, hashes and video render spec never mutate. Only lifecycl
 
 All approved references must survive until dependent schedules resolve. Selecting another storyboard/video does not revoke historical approvals or rewrite old delivery payloads. Regeneration creates a new video, even if identical text and voice configuration are used.
 
+**Built so far (Part 5)**, simpler than the table above. `videos` has `{projectId, input: {plan, voicePreset, targetSeconds, approvalId, storyboardRevision, changeOf?}, seconds, bytes, sceneStarts, proposal, approvedAt, createdAt}`, where `input` is a copy that never changes. `jobs` of `type: 'video'` add `stage`, `scene` and `percent`; the process making the video moves `expiresAt` forward every 2 seconds, so a date in the past means that process is gone. `projects` have `videoJobId` and `video: {id, seconds, approved}`. Files are in `data/projects/<project>/`: `videos/` for results and `speech/` for recordings.
+
 ### 5.4 Jobs and checkpoints
 
 | Collection/base | Fields and constraints |

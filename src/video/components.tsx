@@ -3,7 +3,7 @@ import { interpolate, useCurrentFrame } from 'remotion';
 import type { IconName } from '../contracts/icons';
 import type { TimelineScene } from '../contracts/timeline';
 import { binarySearchSteps, type Visual } from '../contracts/plan';
-import { fitFontSize } from './fit';
+import { fitFontSize, textSize } from './fit';
 import { SceneIcon } from './icons';
 import { revealFrame, rise, useEmphasis, useReveal } from './motion';
 import { theme } from './theme';
@@ -47,12 +47,12 @@ export const TitleScene: React.FC<Props<'title'>> = ({ scene, visual }) => {
   return (
     <div style={{ ...column, textAlign: 'center' }}>
       {visual.icon ? <IconDisc name={visual.icon} size={260} p={heading} /> : null}
-      <div style={{ ...rise(heading, 60), fontSize: 104, fontWeight: 700, lineHeight: 1.08, color: theme.ink }}>
+      <div style={{ ...rise(heading, 60), fontSize: textSize(scene.largeText, visual.heading, 900, 104, 140), fontWeight: 700, lineHeight: 1.08, color: theme.ink }}>
         {visual.heading}
       </div>
       <div style={{ width: 160 * heading, height: 10, borderRadius: 5, background: theme.teal, margin: '48px 0' }} />
       {visual.subheading ? (
-        <div style={{ ...rise(sub), fontSize: 50, fontWeight: 500, lineHeight: 1.3, color: theme.muted }}>
+        <div style={{ ...rise(sub), fontSize: textSize(scene.largeText, visual.subheading, 900, 50, 68), fontWeight: 500, lineHeight: 1.3, color: theme.muted }}>
           {visual.subheading}
         </div>
       ) : null}
@@ -75,12 +75,19 @@ export const BigStatScene: React.FC<Props<'bigStat'>> = ({ scene, visual }) => {
       <div style={{ ...rise(value), fontSize, whiteSpace: 'nowrap', fontWeight: 700, color: theme.teal, lineHeight: 1 }}>
         {format(visual.value * value)}
       </div>
-      <div style={{ ...rise(label), marginTop: 40, fontSize: 58, fontWeight: 500, lineHeight: 1.25, color: theme.ink }}>
+      <div style={{ ...rise(label), marginTop: 40, fontSize: textSize(scene.largeText, visual.label, 900, 58, 76), fontWeight: 500, lineHeight: 1.25, color: theme.ink }}>
         {visual.label}
       </div>
     </div>
   );
 };
+
+/** All labels of the same kind in a scene. */
+const labels = ({ visual: v }: TimelineScene): string[] =>
+  v.component === 'flow' || v.component === 'cycle' ? v.steps.map((s) => s.label)
+  : v.component === 'list' ? v.items.map((i) => i.label)
+  : v.component === 'comparison' ? [v.left.heading, v.right.heading]
+  : [];
 
 const FlowStep: React.FC<{ scene: TimelineScene; id: string; label: string; icon?: IconName; index: number }> = ({
   scene,
@@ -131,7 +138,7 @@ const FlowStep: React.FC<{ scene: TimelineScene; id: string; label: string; icon
         >
           {icon ? <SceneIcon name={icon} size={46} color={theme.card} /> : index + 1}
         </div>
-        <div style={{ fontSize: 56, fontWeight: 700, color: theme.ink }}>{label}</div>
+        <div style={{ fontSize: textSize(scene.largeText, labels(scene), 572, 56, 70), fontWeight: 700, color: theme.ink }}>{label}</div>
       </div>
     </div>
   );
@@ -208,7 +215,7 @@ const CycleNode: React.FC<{ scene: TimelineScene; step: { id: string; label: str
       >
         <SceneIcon name={step.icon} size={96} color={theme.teal} />
       </div>
-      <div style={{ marginTop: 8, fontSize: 40, fontWeight: 700, color: theme.ink, whiteSpace: 'nowrap' }}>{step.label}</div>
+      <div style={{ marginTop: 8, fontSize: textSize(scene.largeText, labels(scene), 330, 40, 54), fontWeight: 700, color: theme.ink, whiteSpace: 'nowrap' }}>{step.label}</div>
     </div>
   );
 };
@@ -325,7 +332,7 @@ export const SearchScene: React.FC<Props<'search'>> = ({ scene, visual }) => {
           );
         })}
       </div>
-      <div style={{ marginTop: 60, fontSize: 54, fontWeight: 700, color: found ? theme.teal : theme.ink, textAlign: 'center' }}>
+      <div style={{ marginTop: 60, fontSize: textSize(scene.largeText, message, 900, 54, 66), fontWeight: 700, color: found ? theme.teal : theme.ink, textAlign: 'center' }}>
         {message}
       </div>
     </div>
@@ -360,9 +367,9 @@ const ComparisonCard: React.FC<{ scene: TimelineScene; side: 'left' | 'right'; h
           <SceneIcon name={icon} size={120} color={color} />
         </div>
       ) : null}
-      <div style={{ fontSize: 50, fontWeight: 700, color, lineHeight: 1.15, marginBottom: 36 }}>{heading}</div>
+      <div style={{ fontSize: textSize(scene.largeText, labels(scene), 340, 50, 64), fontWeight: 700, color, lineHeight: 1.15, marginBottom: 36 }}>{heading}</div>
       {points.map((pt) => (
-        <div key={pt} style={{ fontSize: 42, color: theme.ink, lineHeight: 1.3, marginBottom: 26, display: 'flex', gap: 16 }}>
+        <div key={pt} style={{ fontSize: scene.largeText && points.join('').length <= 50 ? 52 : 42, color: theme.ink, lineHeight: 1.3, marginBottom: 26, display: 'flex', gap: 16 }}>
           <span style={{ color, fontWeight: 700 }}>•</span>
           <span>{pt}</span>
         </div>
@@ -405,7 +412,7 @@ const ListItem: React.FC<{ scene: TimelineScene; id: string; label: string; icon
       }}
     >
       <SceneIcon name={icon ?? 'check'} size={64} color={theme.teal} />
-      <div style={{ fontSize: 52, fontWeight: 500, color: theme.ink }}>{label}</div>
+      <div style={{ fontSize: textSize(scene.largeText, labels(scene), 654, 52, 66), fontWeight: 500, color: theme.ink }}>{label}</div>
     </div>
   );
 };
@@ -414,7 +421,7 @@ export const ListScene: React.FC<Props<'list'>> = ({ scene, visual }) => {
   const heading = useReveal(scene, 'heading');
   return (
     <div style={column}>
-      <div style={{ ...rise(heading), fontSize: 72, fontWeight: 700, color: theme.ink, marginBottom: 56, textAlign: 'center' }}>
+      <div style={{ ...rise(heading), fontSize: textSize(scene.largeText, visual.heading, 900, 72, 92), fontWeight: 700, color: theme.ink, marginBottom: 56, textAlign: 'center' }}>
         {visual.heading}
       </div>
       {visual.items.map((item, i) => (
@@ -435,7 +442,7 @@ export const TakeawayScene: React.FC<Props<'takeaway'>> = ({ scene, visual }) =>
           borderRadius: 40,
           background: theme.teal,
           color: theme.card,
-          fontSize: 74,
+          fontSize: scene.largeText && visual.text.length <= 55 ? 92 : 74,
           fontWeight: 700,
           lineHeight: 1.2,
           textAlign: 'center',

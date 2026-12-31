@@ -1,16 +1,23 @@
 'use client';
 
 import { ArrowUp, Sparkles, X } from 'lucide-react';
-import { useEffect, useRef, type FormEvent, type RefObject } from 'react';
+import { useEffect, useRef, type FormEvent, type ReactNode, type RefObject } from 'react';
 import type { StoryboardView } from '@/src/contracts/storyboard';
 
 export type Turn = { instruction: string; summary: string; outcome: 'Kept' | 'Undone' | null };
 
 /** From the Stitch screen "Storyboard changes". */
 export function ChangesPanel({
-  turns, pending, asking, deciding, error, text, setText, scene, onClearScene, onAsk, onDecide, onClose, input,
+  whole = 'storyboard', turns, pending, after, choices, onChoose, asking, deciding, error, text, setText, scene, onClearScene, onAsk, onDecide, onClose, input,
 }: {
+  /** What is changed when no scene is chosen. */
+  whole?: 'storyboard' | 'video';
   turns: Turn[];
+  /** Shown below the conversation. */
+  after?: ReactNode;
+  /** Scenes to choose from here, when the page beside it has no button for that. */
+  choices?: { id: string; title: string }[];
+  onChoose?: (id: string) => void;
   pending: StoryboardView['pending'];
   /** The request the AI is working on. */
   asking?: string;
@@ -29,7 +36,7 @@ export function ChangesPanel({
   // The braces matter: some browsers return a promise here, which React would take for a cleanup function.
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
-  }, [turns, pending, asking, error]);
+  }, [turns.length, pending, asking, error]);
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -61,14 +68,28 @@ export function ChangesPanel({
             <button
               type="button"
               onClick={onClearScene}
-              aria-label={`Change the whole storyboard instead of scene ${scene.number}`}
+              aria-label={`Change the whole ${whole} instead of scene ${scene.number}`}
               className="inline-flex h-11 w-11 items-center justify-center rounded-full text-text-secondary hover:text-on-surface-card focus-visible:outline-primary"
             >
               <X size={16} aria-hidden="true" />
             </button>
           </span>
-        ) : (
-          <span className="inline-flex min-h-[44px] items-center rounded-full border border-outline-strong bg-surface-muted px-3.5">Whole storyboard</span>
+        ) : choices ? (
+          <select
+              aria-label="What to change"
+              value=""
+              onChange={(event) => onChoose?.(event.target.value)}
+              className="min-h-[44px] max-w-full rounded-full border border-outline-strong bg-surface-muted px-3.5 focus-visible:outline-primary"
+            >
+              <option value="">Whole {whole}</option>
+              {choices.map(({ id, title }, i) => (
+                <option key={id} value={id}>
+                  Scene {i + 1}: {title}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span className="inline-flex min-h-[44px] items-center rounded-full border border-outline-strong bg-surface-muted px-3.5">Whole {whole}</span>
         )}
       </div>
 
@@ -117,6 +138,7 @@ export function ChangesPanel({
             <p className="text-text-secondary motion-safe:animate-pulse">Working on it. This can take up to a minute…</p>
           </>
         )}
+        {after}
         <p role="alert" className="text-red-700 empty:hidden">
           {error}
         </p>

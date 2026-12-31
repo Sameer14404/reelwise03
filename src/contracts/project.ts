@@ -10,10 +10,19 @@ export type ProjectView = {
   conversationId: string;
   activeJobId: string | null;
   hasStoryboard: boolean;
+  /** A video was started at least once. */
+  hasVideoStep: boolean;
+  video: { id: string; seconds: number; approved: boolean } | null;
   flags: ProjectFlags;
   createdAt: string;
   updatedAt: string;
 };
+
+export type Step = 'idea' | 'storyboard' | 'video' | 'publish';
+/** The steps that can be opened from anywhere in the project. */
+export const openSteps = (p: Pick<ProjectView, 'hasStoryboard' | 'hasVideoStep' | 'video'>): Step[] => [
+  'idea', ...(p.hasStoryboard ? ['storyboard' as const] : []), ...(p.hasVideoStep ? ['video' as const] : []), ...(p.video?.approved ? ['publish' as const] : []),
+];
 
 export const PROJECT_FILTERS = ['all', 'drafts', 'ready', 'scheduled', 'published', 'needs_attention'] as const;
 export type ProjectFilter = (typeof PROJECT_FILTERS)[number];

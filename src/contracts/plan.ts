@@ -97,6 +97,8 @@ export const sceneSchema = z
     kicker: text(35),
     narration: z.string().trim().min(20).max(1400),
     visual: visualSchema,
+    /** Bigger labels, where they fit. */
+    largeText: z.boolean().optional(),
     events: z.array(eventSchema).max(20),
   })
   .strict();

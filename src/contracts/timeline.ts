@@ -30,6 +30,7 @@ export type TimelineScene = {
   durationFrames: number;
   audioSrc: string | null;
   visual: Visual;
+  largeText?: boolean;
   events: TimelineEvent[];
   captions: Caption[];
 };

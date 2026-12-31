@@ -1,9 +1,11 @@
 import Link from 'next/link';
 import { EmptyLibrary } from '@/components/dashboard/empty-library';
+import { KeepFresh } from '@/components/dashboard/keep-fresh';
 import { VideoCard } from '@/components/dashboard/video-card';
 import { requirePageSession } from '@/src/auth/page';
 import { editedLabel, projectStatus, toProjectFilter, type ProjectFilter } from '@/src/contracts/project';
 import { listProjects } from '@/src/domain/projects';
+import { settleTasks } from '@/src/domain/tasks';
 
 export const metadata = { title: 'Your videos — Reelwise' };
 
@@ -25,7 +27,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
   const pages = Math.min(Math.max(Math.trunc(Number(search.pages)) || 1, 1), 50);
   const query = new URLSearchParams({ ...(filter !== 'all' && { filter }), ...(pages > 1 && { pages: String(pages) }) }).toString();
   const { user } = await requirePageSession(query ? `/dashboard?${query}` : '/dashboard');
-  const { projects, more } = await listProjects({ ownerId: user.id }, filter, pages * PAGE);
+  const owner = { ownerId: user.id };
+  // Otherwise a card would say "Creating" forever when its process is gone.
+  await settleTasks(owner);
+  const { projects, more } = await listProjects(owner, filter, pages * PAGE);
   const { title, empty } = TEXT[filter];
 
   return (
@@ -38,7 +43,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
           {projects.map((p) => (
             <VideoCard
               key={p.id}
-              video={{ id: p.id, title: p.title, revision: p.revision, status: projectStatus(p), edited: editedLabel(p.updatedAt) }}
+              video={{ id: p.id, title: p.title, revision: p.revision, status: projectStatus(p), edited: editedLabel(p.updatedAt), step: p.hasVideoStep ? 'video' : p.hasStoryboard ? 'storyboard' : 'idea', file: p.video }}
             />
           ))}
         </section>
@@ -47,6 +52,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
       ) : (
         <p className="text-body-lg text-text-secondary">{empty}</p>
       )}
+      {projects.some((p) => p.activeJobId) && <KeepFresh />}
       {more && (
         <Link
           href={{ pathname: '/dashboard', query: { ...(filter !== 'all' && { filter }), pages: pages + 1 } }}

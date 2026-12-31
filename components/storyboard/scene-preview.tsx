@@ -8,11 +8,11 @@ import type { TimelineScene } from '@/src/contracts/timeline';
 import { SceneStill } from '@/src/video/Explainer';
 
 /** Drawn by the same code that makes the video, so it cannot promise something else. */
-export default function ScenePreview({ scene: { id, kicker, visual } }: { scene: Scene }) {
+export default function ScenePreview({ scene: { id, kicker, visual, largeText } }: { scene: Scene }) {
   const inputProps = useMemo(() => {
-    const scene: TimelineScene = { id, kicker, visual, startFrame: 0, durationFrames: 90, audioSrc: null, events: everythingShown(visual), captions: [] };
+    const scene: TimelineScene = { id, kicker, visual, largeText, startFrame: 0, durationFrames: 90, audioSrc: null, events: everythingShown(visual), captions: [] };
     return { scene };
-  }, [id, kicker, visual]);
+  }, [id, kicker, visual, largeText]);
   return (
     <Thumbnail
       component={SceneStill}
