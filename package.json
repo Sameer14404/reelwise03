@@ -13,6 +13,7 @@
     "start": "next start",
     "pipeline": "tsx scripts/cli.ts",
     "users": "tsx --conditions=react-server scripts/users.ts",
+    "instagram:https": "tsx scripts/instagram-https.ts",
     "studio": "remotion studio src/video/index.ts",
     "worker:dev": "wrangler dev --config workers/media/wrangler.jsonc",
     "test": "vitest run tests/unit",

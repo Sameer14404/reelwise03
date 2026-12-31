@@ -14,6 +14,7 @@ import { clock, videoFile } from '@/src/contracts/video';
 
 const STATUS: Record<ProjectStatus, { label: string; icon: LucideIcon }> = {
   creating: { label: 'Creating', icon: Hourglass },
+  posting: { label: 'Posting', icon: Hourglass },
   attention: { label: 'Needs attention', icon: CircleAlert },
   scheduled: { label: 'Scheduled', icon: Clock },
   published: { label: 'Published', icon: Globe },
@@ -149,6 +150,7 @@ function DeleteDialog({ video, onClose }: { video: Video; onClose: () => void })
           <p className="text-pretty break-words text-body-md text-text-secondary">
             “{video.title}” and its script will be removed from Reelwise.
             {video.status === 'published' && ' The post on Instagram will stay online.'}
+            {video.status === 'scheduled' && ' It will not be posted.'}
           </p>
         </div>
         <Problem>{error}</Problem>

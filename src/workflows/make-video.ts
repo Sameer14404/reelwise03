@@ -1,5 +1,5 @@
 import 'server-only';
-import { copyFile, readFile, rename, writeFile } from 'node:fs/promises';
+import { copyFile, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { readConfig } from '../config/env';
@@ -15,7 +15,9 @@ import { hashOf } from '../pipeline/run-store';
 import { compileTimeline } from '../pipeline/timing/compile';
 import { ElevenLabsSpeech, MacSaySpeech, type SpeechProvider } from '../providers/speech';
 import { renderInChild } from '../render/in-child';
-import { makeDir, projectDir, removeDir, speechDir, videoPath, workDir } from '../storage/files';
+import { makeDir, removeDir, speechDir, workDir } from '../storage/files';
+import { CloudinaryError } from '../storage/cloudinary';
+import { discardVideo, removeProjectMedia, storeVideo } from '../storage/media';
 
 const BEAT_MS = 2_000;
 class Stopped extends Error {}
@@ -60,6 +62,8 @@ export async function makeVideo(owner: OwnerContext, jobId: string, tools = real
   };
   // A moment without the database must not stop the work; a minute of it does.
   const beating = setInterval(() => void beat().catch(() => {}), BEAT_MS);
+  /** Set while a video is stored that no project shows yet. */
+  let stored: string | null = null;
 
   try {
     await enter({ stage: 'prepare' });
@@ -96,14 +100,16 @@ export async function makeVideo(owner: OwnerContext, jobId: string, tools = real
     const at = Math.max(0, timeline.scenes[0]!.durationFrames / timeline.fps - 0.5);
     await exec('ffmpeg', ['-y', '-loglevel', 'error', '-ss', String(at), '-i', output, '-frames:v', '1', '-vf', 'scale=540:-2:in_color_matrix=bt709:out_color_matrix=bt601', '-q:v', '3', poster]);
 
+    // Storing can take a while, so it happens while the task still reports progress and can be cancelled.
+    const videoId = newId('vid');
+    stored = videoId;
+    await storeVideo(projectId, videoId, { mp4: output, jpg: poster }, abort.signal);
+
     // From here on it can no longer be cancelled.
     const { matchedCount } = await videoJobs(owner).updateOne({ _id: jobId, state: 'running' }, { $set: { state: 'saving', expiresAt: new Date(Date.now() + ALIVE_MS) } });
     clearInterval(beating);
     if (!matchedCount) throw new Stopped();
-    const videoId = newId('vid');
-    await makeDir(path.dirname(videoPath(projectId, videoId, 'mp4')));
-    await rename(output, videoPath(projectId, videoId, 'mp4'));
-    await rename(poster, videoPath(projectId, videoId, 'jpg'));
+    stored = null;
     const sceneStarts = timeline.scenes.map((s) => s.startFrame / timeline.fps);
     await finishVideo(owner, job, { videoId, seconds: media.durationSeconds, bytes: media.bytes, sceneStarts });
   } catch (e) {
@@ -115,9 +121,10 @@ export async function makeVideo(owner: OwnerContext, jobId: string, tools = real
   } finally {
     clearInterval(beating);
     await removeDir(work);
+    if (stored) await discardVideo(projectId, stored).catch(logProblem);
     // The project was deleted while this was running, and its files with it. Remove what was written since.
     const gone = !(await database().collection<{ _id: string }>('projects').findOne({ _id: projectId, ownerId: owner.ownerId }));
-    if (gone) await removeDir(projectDir(projectId));
+    if (gone) await removeProjectMedia(projectId).catch(logProblem);
   }
 }
 
@@ -153,6 +160,8 @@ async function waitForTurn(owner: OwnerContext, job: VideoJob, signal: AbortSign
   }
 }
 
+const logProblem = (e: unknown) => console.error(`${new Date().toISOString()} could not remove files: ${describe(e)}`);
+
 /** For the log. Leaves out what a provider answered, which can repeat the script. */
 const describe = (e: unknown) => (e instanceof Error ? `${e.name} ${e.message.split(/[:\n]/)[0]!.replace(/ for scene .*/, '')}` : 'unknown error');
 
@@ -161,5 +170,6 @@ function explain(e: unknown): string {
   if (/^ElevenLabs returned (401|402|403)/.test(text) || /quota/i.test(text)) return 'The voice service did not accept the request. Check the ElevenLabs key, plan and remaining credits, then try again.';
   if (/^ElevenLabs/.test(text)) return 'The voice could not be recorded right now. Please try again in a few minutes. Finished recordings are kept.';
   if (/^Missing (or invalid )?speech configuration/.test(text)) return 'The voice service is not set up yet. Add the ElevenLabs settings to .env, then try again.';
+  if (e instanceof CloudinaryError) return 'The finished video could not be stored. Check the Cloudinary settings and storage space, then try again. The voice recordings are kept.';
   return FAILED.video;
 }

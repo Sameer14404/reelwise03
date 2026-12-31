@@ -8,6 +8,7 @@ import { send } from '@/components/app/request';
 import { smallButton } from '@/components/app/save-status';
 import { useRefreshOnBack } from '@/components/app/use-refresh-on-back';
 import type { NamedVideo } from '@/components/app/video-dialogs';
+import type { Step } from '@/src/contracts/project';
 import type { VideoState } from '@/src/contracts/video';
 import { newest, remember } from './latest-video';
 import { Making } from './making';
@@ -16,7 +17,7 @@ import { VideoReview } from './video-review';
 const POLL_MS = 2000;
 
 /** Shows the video being made, the finished video, or how to get one. */
-export function VideoScreen({ project, initial }: { project: NamedVideo; initial: VideoState }) {
+export function VideoScreen({ project, open, initial }: { project: NamedVideo; /** The steps with something in them. */ open: Step[]; initial: VideoState }) {
   const router = useRouter();
   const url = `/api/projects/${project.id}/video`;
   const [state, show] = useState(() => newest(project.id, initial));
@@ -86,12 +87,12 @@ export function VideoScreen({ project, initial }: { project: NamedVideo; initial
     );
   }
   if (video && !job) {
-    return <VideoReview key={video.id} project={project} video={video} storyboard={storyboard} failed={failed} problem={problem} busy={busy} setState={setState} onGone={() => setGone(true)} act={act} onMake={() => void make()} />;
+    return <VideoReview key={video.id} project={project} open={open} video={video} storyboard={storyboard} failed={failed} problem={problem} busy={busy} setState={setState} onGone={() => setGone(true)} act={act} onMake={() => void make()} />;
   }
   return (
     <main className="max-w-none px-4 pb-16 pt-4 lg:pl-5 lg:pr-page-margin lg:pt-6">
       <div className="mx-auto flex max-w-5xl flex-col gap-5">
-        <ProjectHeader project={project} step="video" />
+        <ProjectHeader project={project} step="video" open={open} />
         {job ? (
           <Making job={job} hasOld={video !== null} problem={problem} cancelling={busy} onCancel={() => void cancel()} />
         ) : (

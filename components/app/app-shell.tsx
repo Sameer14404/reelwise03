@@ -26,7 +26,7 @@ const iconButton =
 const wordmark = 'font-display text-headline-md tracking-tight';
 
 /** From the Stitch screens "Dashboard sidebar", "Sidebar collapsed" and "Drawer (Mobile)". */
-export function AppShell({ name, startCollapsed, children }: { name: string; startCollapsed: boolean; children: ReactNode }) {
+export function AppShell({ name, instagram, startCollapsed, children }: { name: string; /** The connected account. */ instagram: string | null; startCollapsed: boolean; children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const query = useSearchParams().toString();
@@ -84,7 +84,7 @@ export function AppShell({ name, startCollapsed, children }: { name: string; sta
             {collapsed ? <PanelLeftOpen size={20} aria-hidden="true" /> : <PanelLeftClose size={20} aria-hidden="true" />}
           </button>
         </div>
-        <SidebarBody name={name} collapsed={collapsed} />
+        <SidebarBody name={name} instagram={instagram} collapsed={collapsed} />
       </aside>
 
       <header className={`z-20 flex items-center gap-3 px-4 pt-4 lg:hidden ${inProject ? 'absolute left-0 top-0' : 'relative'}`}>
@@ -117,7 +117,7 @@ export function AppShell({ name, startCollapsed, children }: { name: string; sta
                 <X size={20} aria-hidden="true" />
               </button>
             </div>
-            <SidebarBody name={name} collapsed={false} />
+            <SidebarBody name={name} instagram={instagram} collapsed={false} />
           </div>
         </Modal>
       )}
@@ -127,7 +127,7 @@ export function AppShell({ name, startCollapsed, children }: { name: string; sta
   );
 }
 
-function SidebarBody({ name, collapsed }: { name: string; collapsed: boolean }) {
+function SidebarBody({ name, instagram, collapsed }: { name: string; instagram: string | null; collapsed: boolean }) {
   const pathname = usePathname();
   const filter = toProjectFilter(useSearchParams().get('filter'));
   const initials = name.split(/\s+/).filter(Boolean).map((word) => word[0]!.toUpperCase());
@@ -168,8 +168,7 @@ function SidebarBody({ name, collapsed }: { name: string; collapsed: boolean }) 
         </div>
         {divider}
         <div className={group}>
-          {/* Connecting is Part 9; until then this leads to Settings, where it will live. */}
-          <NavLink href="/settings" label="Instagram" note="Not connected" icon={Camera} current={false} collapsed={collapsed} />
+          <NavLink href="/settings" label="Instagram" note={instagram ? `@${instagram}` : 'Not connected'} icon={Camera} current={false} collapsed={collapsed} />
           <NavLink href="/settings" label="Settings" icon={Settings} current={pathname === '/settings'} collapsed={collapsed} />
         </div>
       </nav>
@@ -208,9 +207,9 @@ function NavLink(props: { href: string; label: string; note?: string; icon: Luci
           {label}
         </span>
       ) : (
-        <span className="flex flex-col leading-tight">
+        <span className="flex min-w-0 flex-col leading-tight">
           {label}
-          {note && <span className="text-[12px] text-text-muted-dark">{note}</span>}
+          {note && <span className="truncate text-[12px] text-text-muted-dark">{note}</span>}
         </span>
       )}
     </Link>

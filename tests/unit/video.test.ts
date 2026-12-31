@@ -28,6 +28,11 @@ it('opens a step once there is something in it', () => {
   expect(openSteps({ hasStoryboard: false, hasVideoStep: false, video: null })).toEqual(['idea']);
   expect(openSteps({ hasStoryboard: true, hasVideoStep: true, video })).toEqual(['idea', 'storyboard', 'video']);
   expect(openSteps({ hasStoryboard: true, hasVideoStep: true, video: { ...video, approved: true } })).toContain('publish');
+  // An older version is scheduled, posted or in trouble, and the newer one is not approved yet.
+  const none = { drafts: false, ready: true, scheduled: false, published: false, needsAttention: false };
+  for (const flags of [{ ...none, scheduled: true }, { ...none, published: true }, { ...none, post: 'trouble' as const }]) {
+    expect(openSteps({ hasStoryboard: true, hasVideoStep: true, video, flags })).toContain('publish');
+  }
 });
 
 it('combines changes from the chat with storyboard edits, and names what both changed', () => {

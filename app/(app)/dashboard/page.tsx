@@ -3,7 +3,7 @@ import { EmptyLibrary } from '@/components/dashboard/empty-library';
 import { KeepFresh } from '@/components/dashboard/keep-fresh';
 import { VideoCard } from '@/components/dashboard/video-card';
 import { requirePageSession } from '@/src/auth/page';
-import { editedLabel, projectStatus, toProjectFilter, type ProjectFilter } from '@/src/contracts/project';
+import { cardStep, editedLabel, projectStatus, toProjectFilter, type ProjectFilter } from '@/src/contracts/project';
 import { listProjects } from '@/src/domain/projects';
 import { settleTasks } from '@/src/domain/tasks';
 
@@ -43,7 +43,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
           {projects.map((p) => (
             <VideoCard
               key={p.id}
-              video={{ id: p.id, title: p.title, revision: p.revision, status: projectStatus(p), edited: editedLabel(p.updatedAt), step: p.hasVideoStep ? 'video' : p.hasStoryboard ? 'storyboard' : 'idea', file: p.video }}
+              video={{ id: p.id, title: p.title, revision: p.revision, status: projectStatus(p), edited: editedLabel(p.updatedAt), step: cardStep(p), file: p.video }}
             />
           ))}
         </section>
@@ -52,7 +52,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
       ) : (
         <p className="text-body-lg text-text-secondary">{empty}</p>
       )}
-      {projects.some((p) => p.activeJobId) && <KeepFresh />}
+      {projects.some((p) => p.activeJobId || p.flags.post === 'posting') && <KeepFresh />}
       {more && (
         <Link
           href={{ pathname: '/dashboard', query: { ...(filter !== 'all' && { filter }), pages: pages + 1 } }}

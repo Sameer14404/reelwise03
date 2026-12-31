@@ -7,7 +7,7 @@ import type { ProjectFilter, ProjectFlags, ProjectView } from '../contracts/proj
 import { owned, type OwnedDoc } from '../db/owned';
 import type { OwnerContext } from './context';
 import type { Draft } from './drafts';
-import { projectDir, removeDir } from '../storage/files';
+import { removeProjectMedia } from '../storage/media';
 import { DomainError, notFound } from './errors';
 
 /** What the user typed on the Idea screen lives in `drafts`. */
@@ -28,6 +28,8 @@ export type Project = OwnedDoc & {
   /** The latest finished video. */
   video?: { id: string; seconds: number; approved: boolean };
   flags: ProjectFlags;
+  /** The caption being written for Instagram. A post keeps its own copy. */
+  postCaption?: string;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -88,8 +90,8 @@ export async function findProject(owner: OwnerContext, id: string): Promise<Proj
 
 /** Newest first. `more` says whether there are others beyond `limit`. */
 export async function listProjects(owner: OwnerContext, filter: ProjectFilter, limit: number) {
-  const flag = filter === 'needs_attention' ? 'needsAttention' : filter;
-  const found = await projects(owner).find(flag === 'all' ? {} : { [`flags.${flag}`]: true }, {
+  const where = filter === 'all' ? {} : filter === 'needs_attention' ? { $or: [{ 'flags.needsAttention': true }, { 'flags.post': 'trouble' as const }] } : { [`flags.${filter}`]: true };
+  const found = await projects(owner).find(where, {
     sort: { updatedAt: -1, _id: -1 },
     limit: limit + 1,
   });
@@ -123,6 +125,8 @@ export async function touchProject(owner: OwnerContext, id: string, autoTitle?: 
 
 /** A running task finds its project gone, stores nothing and removes the files it made. */
 export async function deleteProject(owner: OwnerContext, id: string, expectedRevision: number): Promise<void> {
+  const posts = owned<OwnedDoc & { projectId: string; state: string }>(owner, 'publishIntents');
+  if (await posts.findOne({ projectId: id, state: 'posting' })) throw new DomainError('PROJECT_BUSY', 409, 'This video is being posted right now. Wait until it is finished, then try again.', true);
   const { deletedCount } = await projects(owner).deleteOne({ _id: id, revision: expectedRevision });
   const project = deletedCount ? null : await findProject(owner, id);
   if (project) throw changedElsewhere(project);
@@ -133,9 +137,12 @@ export async function deleteProject(owner: OwnerContext, id: string, expectedRev
     owned<OwnedDoc & { projectId: string }>(owner, 'videos').deleteMany({ projectId: id }),
     owned<OwnedDoc & { projectId: string }>(owner, 'jobs').deleteMany({ projectId: id }),
     owned<OwnedDoc & { projectId: string }>(owner, 'approvals').deleteMany({ projectId: id }),
+    // Also stops its schedule. What is on Instagram stays there.
+    posts.deleteMany({ projectId: id }),
   ]);
   if (!deletedCount) throw notFound();
-  await removeDir(projectDir(id));
+  // The project is gone for its owner either way. Files that are left behind cannot be opened by anyone.
+  await removeProjectMedia(id).catch((e) => console.error(`Files of deleted project ${id} are left: ${e instanceof Error ? e.message : 'unknown error'}`));
 }
 
 const changedElsewhere = (project: ProjectView) =>

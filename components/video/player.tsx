@@ -11,11 +11,13 @@ const FIT = 'h-[clamp(240px,calc(100svh-390px),466px)] sm:[@media(min-height:860
 
 /** From the Stitch screens "Video review" and "Video approved" (`compact`: only play and the length). The picture shrinks on low screens, so the buttons stay in view. */
 export function Player({
-  projectId, video, compact = false, element, onTime,
+  projectId, video, compact = false, width = 'max-w-[236px]', element, onTime,
 }: {
   projectId: string;
-  video: VideoView;
+  video: Pick<VideoView, 'id' | 'seconds' | 'scenes'>;
   compact?: boolean;
+  /** Only for `compact`. */
+  width?: string;
   element: RefObject<HTMLVideoElement | null>;
   onTime?: (seconds: number, playing: boolean) => void;
 }) {
@@ -68,7 +70,7 @@ export function Player({
     <section
       ref={box}
       aria-label="Video player"
-      className={`flex flex-col gap-3 rounded-xl border border-outline bg-surface-card p-3 shadow-[0_12px_32px_-8px_rgba(11,11,11,0.08)] ${compact ? 'w-full max-w-[236px]' : 'w-fit min-w-[272px]'} ${full ? '!w-full !max-w-none items-center justify-center !rounded-none' : ''}`}
+      className={`flex flex-col gap-3 rounded-xl border border-outline bg-surface-card p-3 shadow-[0_12px_32px_-8px_rgba(11,11,11,0.08)] ${compact ? `w-full ${width}` : 'w-fit min-w-[272px]'} ${full ? '!w-full !max-w-none items-center justify-center !rounded-none' : ''}`}
     >
       <div className={`relative aspect-[9/16] overflow-hidden rounded-lg border border-outline bg-[#F5EFE3] ${full ? 'h-[calc(100dvh-110px)] max-w-full' : compact ? 'w-full' : `mx-auto ${FIT}`}`}>
         <video

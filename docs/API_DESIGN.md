@@ -379,6 +379,22 @@ All times are server-validated. Schedule conversion rejects a nonexistent local 
 
 Caption is plain text, may be empty only if current configured Meta validation allows it, and is bounded by the server's versioned provider constraint (initial application ceiling 2,200 code points, never more than live provider allows). Clients read capabilities and handle 422; no silent truncation. `schedule` required only for mode schedule and forbidden for now. `projectId` must match the pinned video and approval. The server obtains assetId from the approved video, never from user-selected media URLs.
 
+**Built so far (Part 9)**, simpler than the tables in sections 9 and 10. A project has at most one post that is waiting or on its way:
+
+| Endpoint | Request | Result |
+|---|---|---|
+| POST `/api/instagram/connect` | `{projectId?}` | `{url}` of the Meta page, and an HttpOnly cookie that binds the sign-in to this browser |
+| GET `/api/instagram/callback` | Meta's `code` or `error`, and `state` | 303 to the Publish step or Settings with `?instagram=<outcome>` |
+| PATCH, DELETE `/api/instagram/connection` | `{accountId}`, `{}` | ConnectionView. 409 CONNECTION_BUSY while a post is on its way or its outcome is unknown |
+| GET `/api/projects/:id/publish` | none | PublishState (`src/contracts/publish.ts`) |
+| POST same | `{videoId,accountId,caption,schedule\|null}` | Posts now or schedules. Repeating it changes nothing |
+| PATCH same | `{postId,expectedRevision,caption,schedule\|null}` | Changes a scheduled post; without a schedule it is posted now |
+| DELETE same | `{postId,expectedRevision}` | Cancels a schedule |
+| POST `…/publish/resolve` | `{postId,answer:check\|posted\|not_posted\|dismiss}` | The person's answer about an unknown outcome, or closes a problem |
+| PATCH, POST `…/publish/caption` | `{caption}`, `{}` | Saves the caption; writes one with AI (not stored) |
+
+`schedule` is `{at,local,timeZone}`; the server checks that `at` is a moment at which a clock there shows `local`.
+
 Example schedule request (illustrative hashes, not a live approval):
 
 ```json

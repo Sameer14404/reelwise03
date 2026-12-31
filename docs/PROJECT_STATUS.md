@@ -8,9 +8,9 @@ The order and details of each part are in [BUILD_PLAN.md](BUILD_PLAN.md).
 ## Now
 
 - **Waiting on Sameer:** test the Storyboard (Part 4), the dashboard (Part 3) and sign-in (Part 2), watch the three Part 1 videos, and choose Indian English voices (see [Open questions](#open-questions)).
-- **Waiting for design approval:** the ten Publish screens in Stitch (Part 9).
+- **Waiting on Sameer for Publish (Part 9):** the setup steps under [Connect Instagram](#connect-instagram), then manual testing with a real account.
 - **Next to design:** Settings.
-- **Code:** everything up to the Video screen is committed and pushed to `dev`. `main` is behind and has none of the sign-in, dashboard, Idea screen, Storyboard or Video work.
+- **Code:** everything up to the Publish step, and the Cloudinary video storage, is committed and pushed to `dev`. `main` is behind and has none of the sign-in, dashboard, Idea screen, Storyboard, Video or Publish work.
 
 ## Parts
 
@@ -21,14 +21,26 @@ The order and details of each part are in [BUILD_PLAN.md](BUILD_PLAN.md).
 | 2. Accounts and sign-in | Built and reviewed, needs testing | Manual testing |
 | 3. Dashboard and projects | In progress | The Idea screen passed Sameer's testing. The dashboard needs manual testing. Settings needs a design, then building |
 | 4. Storyboard | Built and reviewed, needs testing | Manual testing. Writing runs in the web server, not in Inngest yet (see Open questions) |
-| 5. Generate, preview and download | Done | Tested by Sameer and reviewed. Videos are kept on this Mac until R2 is set up (Part 7) |
+| 5. Generate, preview and download | Done | Tested by Sameer and reviewed. New videos are stored in Cloudinary; older ones are still on this Mac and keep working |
 | 6. Changes by chat | Mostly built early | Brainstorming, storyboard changes and changes to a finished video work. Caption styles, voice change and going back to an earlier version are left |
-| 7. Put it online | Not started | Needs a Vercel account, a Cloudflare R2 account for the videos, and another place to render than this Mac |
+| 7. Put it online | In progress | Video storage in Cloudinary is built and needs manual testing. Next: a Vercel account, rendering somewhere else than this Mac (Vercel Sandbox first), Inngest for jobs and schedules, voice recordings in Cloudinary, and moving the older videos there |
 | 8. More visuals | Not started | Labeled diagram, chart and timeline scenes |
-| 9. Instagram | Designed, needs approval | Finish the Meta app (Sameer enters the Facebook password), then build Connect, Post now and Schedule. Schedule needs Part 7 |
+| 9. Instagram | Built, needs setup and testing | Only tested against a stand-in for Meta so far. Sameer does the steps under Connect Instagram, then tests with a real account, then code review. Schedule only works while Reelwise runs on this Mac, until Part 7 |
 | 10. Final testing | Not started | |
 
 Each feature follows four steps: **design in Stitch → develop → manual testing → code review**.
+
+## Connect Instagram
+
+Next: Sameer connects with a real login, choosing Continue with Instagram. Never paste the secret into a chat.
+
+1. **Done.** Put the App Secret in `.env` as `META_APP_SECRET` (Meta app dashboard → App settings → Basic).
+2. **Done.** Redirect URL `https://localhost:3443/api/instagram/callback` is saved in the Meta app, under Facebook Login for Business → Settings → Valid OAuth Redirect URIs. The form on the Unified login page refuses localhost.
+3. **Done.** The same address is in `.env` as `INSTAGRAM_REDIRECT_URL`.
+4. **Done.** `buildwithsameer14` accepted the tester invitation, so it can log in while the Meta app is unpublished. Any other Instagram account needs its own invitation (Meta app → App roles → Roles), accepted on Instagram's website while signed in as that account.
+5. Run `npm run instagram:https` next to the app while connecting. The browser warns once about the address, because this Mac made the certificate itself; choose to continue. It is not needed for posting.
+
+If Meta refuses the localhost address during a real login (not tried yet), a public https address is needed (for example with ngrok). Only people with a role in the Meta app can connect until App Review and Business Verification are done.
 
 ## Part 1 videos to review
 
@@ -42,6 +54,9 @@ All three use the real Gemini plan and ElevenLabs voice, and passed the automati
 
 ## Open questions
 
+- **Mark videos as made with AI?** Instagram lets an app set an "AI" label on a reel, and the narrator is an AI voice. Reelwise does not set it yet. Recommended: always set it, or show a switch.
+- **Schedule needs a computer that is on.** Reelwise must be running on this Mac at the chosen time. Up to 15 minutes late it still posts; after that it asks what to do. Part 7 solves this.
+- Publish has parts without a Stitch design: "Was your video posted?", the account window (choose, change, disconnect), other problems than signing in, changing a scheduled post, "Your post went out before you saved", "Nothing to publish yet", scheduling on phones, and the Instagram card on Settings. Approve them, or update Stitch. The design says "Creator account" under the name; Meta does not tell which kind it is, so it says "Instagram".
 - **The Mac must stay awake while a video is made.** If it sleeps or shuts down, the screen says it failed and offers "Try again". Finished recordings are kept, so they are not paid for twice.
 - **Older versions of a video are kept but cannot be opened yet.** Should there be a list of versions? It needs a design.
 - The Video screen has parts without a Stitch design: "No video yet", the message that the storyboard changed, choosing a scene in the changes panel, the render progress bar, and changes on phones. Approve them, or update Stitch.
@@ -57,7 +72,7 @@ All three use the real Gemini plan and ElevenLabs voice, and passed the automati
 
 ## Checks
 
-Last run December 31, 2026: type checks, 55 unit tests, 65 database tests and the production build all passed. The whole Video flow was checked in a real browser with the free Mac voice, and one 67-second video was made with the real ElevenLabs voice in 36 seconds. The Storyboard, Idea screen and dashboard were also checked in a real browser, with real AI storyboards and changes. The Storyboard was looked at on desktop, tablet and phone sizes. Run `tests/integration/outage.test.ts` by itself: it measures time and can fail when the computer is busy.
+Last run December 31, 2026: type checks, 70 unit tests, 93 database tests and the production build all passed. The whole Publish flow was checked in a real browser on desktop, tablet and phone sizes against a stand-in for Meta; nothing was sent to the real Instagram. The whole Video flow was checked in a real browser with the free Mac voice, and one 67-second video was made with the real ElevenLabs voice in 36 seconds. The Storyboard, Idea screen and dashboard were also checked in a real browser, with real AI storyboards and changes. The Storyboard was looked at on desktop, tablet and phone sizes. Run `tests/integration/outage.test.ts` by itself: it measures time and can fail when the computer is busy.
 
 ## Work log
 
@@ -65,8 +80,12 @@ Newest first. Add an entry when something is finished.
 
 ### December 31, 2026
 
-- **Publish design (Part 9):** ten screens in Stitch: connect, publish, schedule, posting, posted, scheduled, problem, and connect, publish and posted on phones. No code yet.
-- **Instagram setup started:** the Meta app form is filled in but the app does not exist yet. We chose Instagram API with Unified Login, which Meta recommends for new apps; it can upload the video directly, so no public web address is needed. `.env` has empty places for `META_APP_ID`, `META_APP_SECRET` and `META_LOGIN_CONFIG_ID`.
+- **Cloudinary video storage (Part 7), replaces R2 for now:** finished videos and their pictures are uploaded as private files. The player, download and Instagram posting read them through Reelwise, which checks the owner. Deleting a project deletes them there too. Without the `CLOUDINARY_` settings everything stays in the data folder, and the tests always use a folder. Checked with a real upload, playback of a part, refused unsigned links, and deletion; not yet with a video made in the app. The free plan takes videos up to 100 MB. Voice recordings are still only on this Mac.
+- **Publish code review:** fixed the remaining findings. A posted video no longer stays on "Posting" when the database fails for a moment. A scheduled video shows "Needs attention" while the Instagram login has ended, and "Scheduled" again after signing in. An AI caption that arrives after "Keep as it was" no longer opens the editor. After signing in with other accounts, Reelwise asks which one to use. The Publish step opens from the Video page when an older version is posted or scheduled. Date, time and time zone fit in narrower windows.
+- **Publish manual testing (first round, against a stand-in for Meta):** fixed eight findings. A published video says when a newer version waits, and its card opens that version. When a scheduled post goes out while it is being edited, the unsaved caption is shown and can be copied. A caption can be corrected until the last moment; the 5-minute rule is only for a new time. "Was your video posted?" asks to connect again when the login has ended. A caption typed just before a reload is no longer replaced by the older one. "Post now" stays in view on laptops. Settings can disconnect a login that has ended. Messages name the video and count one character correctly. A post set for the second 1:30, when clocks go back, keeps its time when it is edited.
+- **Publish built (Part 9), not tested with the real Instagram yet:** connect, choose or change the account, disconnect, a caption that saves itself, "Write with AI", post now, schedule, change or cancel a schedule, and what became of a post. The dashboard shows Posting, Scheduled, Published and Needs attention, and the sidebar shows the account. Posting runs in a process of its own, so closing the page is fine. A double click makes one post. When Instagram does not confirm a post, Reelwise checks, then asks, and never sends it again by itself. The Instagram login is stored encrypted.
+- **Publish design (Part 9):** ten screens in Stitch: connect, publish, schedule, posting, posted, scheduled, problem, and connect, publish and posted on phones.
+- **Instagram setup:** the Meta app, its business portfolio and a login configuration exist. The app asks only for `instagram_basic` and `instagram_content_publish`. We use Instagram API with Unified Login, the only Instagram sign-in Meta offers to new apps besides Facebook Login; it can upload the video directly, so no public web address is needed for that. `META_APP_ID` and `META_LOGIN_CONFIG_ID` are in `.env`. Still open: the App Secret, the tester invitation, and the redirect URL, which is added when Connect is built. A public launch also needs Business Verification and App Review.
 - **Video screen finished (Part 5):** manual testing and code review are done. Two last fixes: making a video no longer leaves temporary files on the Mac, and a long waiting request takes at most two lines on the Video screen.
 - **Video code review:** fixed six problems. The browser's Back button no longer makes an approved video look unapproved. A video whose process died is noticed on the dashboard and the Storyboard too, not only on the Video page. The storyboard and the video now say when one has to wait for the other. Videos are always rendered one after the other. An emoji in a long name no longer breaks the download. (Moving a scene was the sixth; it is also in the manual testing below.)
 - **Video screen manual testing (first round):** fixed nine findings. Asking to move a scene now offers a new version. A new version combines the requests from the chat with approved storyboard edits; if both changed the same scene, nothing is made and the message names the scene. Storyboard edits made while a version is rendering are combined too. Approving the earlier video, or "Not now", clears a failed new version and "Needs attention". The player's buttons are in view on laptops and phones; the bottom bar only sticks on high windows. Chat answers stay in order. Waiting requests and "Try again" are shown on the page itself. A video deleted in another tab says so.

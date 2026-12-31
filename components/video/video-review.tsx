@@ -11,6 +11,7 @@ import { SidePanel, useWide } from '@/components/app/side-panel';
 import type { NamedVideo } from '@/components/app/video-dialogs';
 import { ChangesPanel, type Turn } from '@/components/storyboard/changes-panel';
 import { VOICES } from '@/src/contracts/draft';
+import type { Step } from '@/src/contracts/project';
 import { clock, spokenLength, videoFile, type VideoState, type VideoView } from '@/src/contracts/video';
 import { Player } from './player';
 
@@ -21,6 +22,7 @@ const STICKY = 'sm:[@media(min-height:860px)]:sticky sm:[@media(min-height:860px
 
 type Props = {
   project: NamedVideo;
+  open: Step[];
   video: VideoView;
   storyboard: VideoState['storyboard'];
   /** Why making a newer version did not work. This video is still fine. */
@@ -35,7 +37,7 @@ type Props = {
 };
 
 /** From the Stitch screens "Video review", "Video changes" and "Video approved". */
-export function VideoReview({ project, video, storyboard, failed, problem, busy, setState, onGone, act, onMake }: Props) {
+export function VideoReview({ project, open, video, storyboard, failed, problem, busy, setState, onGone, act, onMake }: Props) {
   const wide = useWide();
   const [panel, setPanel] = useState(false);
   const [sceneId, setSceneId] = useState<string>();
@@ -160,7 +162,7 @@ export function VideoReview({ project, video, storyboard, failed, problem, busy,
   return (
     <main className={`max-w-none px-4 pt-4 sm:pb-4 lg:pl-5 lg:pr-page-margin lg:pt-6 ${side ? 'xl:pr-[396px]' : ''}`}>
       <div className={`mx-auto flex flex-col gap-5 ${side ? '' : 'max-w-5xl'}`}>
-        <ProjectHeader project={project} step="video" open={approved ? ['publish'] : []} />
+        <ProjectHeader project={project} step="video" open={approved ? [...open, 'publish'] : open} />
         {notice && (
           <section aria-label="Next version" className={`${messageBox} ${failed ? 'border-red-700' : 'border-outline-strong'} sm:flex-row sm:items-center sm:justify-between`}>
             <div className="flex min-w-0 flex-col gap-1.5">

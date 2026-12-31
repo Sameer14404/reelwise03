@@ -7,7 +7,7 @@ import { DomainError } from '../domain/errors';
 
 const WINDOW_MS = 15 * 60 * 1000;
 /** The email-wide limit only stops guessing spread over many addresses; it is high so that few can trigger it. */
-const LIMITS = { 'sign-in:email-ip': 5, 'sign-in:ip': 30, 'sign-in:email': 100, 'brainstorm:owner': 30, 'storyboard:owner': 10, 'change:owner': 30, 'facts:owner': 20, 'video:owner': 10 } as const;
+const LIMITS = { 'sign-in:email-ip': 5, 'sign-in:ip': 30, 'sign-in:email': 100, 'brainstorm:owner': 30, 'storyboard:owner': 10, 'change:owner': 30, 'facts:owner': 20, 'video:owner': 10, 'caption:owner': 20, 'post:owner': 20, 'connect:owner': 20 } as const;
 type Action = keyof typeof LIMITS;
 const REASONS: Partial<Record<Action, string>> = {
   'brainstorm:owner': 'You have asked for a lot of ideas.',
@@ -15,6 +15,9 @@ const REASONS: Partial<Record<Action, string>> = {
   'change:owner': 'You have asked for a lot of changes.',
   'facts:owner': 'You have checked a lot of facts.',
   'video:owner': 'You have made a lot of videos.',
+  'caption:owner': 'You have asked for a lot of captions.',
+  'post:owner': 'You have posted or scheduled a lot.',
+  'connect:owner': 'You have tried to connect many times.',
 };
 
 type Bucket = {
