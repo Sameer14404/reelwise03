@@ -84,6 +84,13 @@ const ProgressBar: React.FC<{ total: number }> = ({ total }) => {
   );
 };
 
+/** One scene without motion, sound or captions: how it looks once everything has appeared. */
+export const SceneStill: React.FC<{ scene: TimelineScene }> = ({ scene }) => (
+  <AbsoluteFill style={{ background: theme.bg, fontFamily: theme.fontFamily }}>
+    <SceneView scene={scene} />
+  </AbsoluteFill>
+);
+
 export const Explainer: React.FC<{ timeline: Timeline }> = ({ timeline }) => (
   <AbsoluteFill style={{ background: theme.bg, fontFamily: theme.fontFamily }}>
     {timeline.scenes.map((scene) => (

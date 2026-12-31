@@ -1,7 +1,9 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import type { TargetSeconds } from '../contracts/length';
+import type { SpeechChoice } from '../providers/speech';
 
 export const RUNS_DIR = path.resolve(process.cwd(), 'runs');
 
@@ -14,8 +16,12 @@ export type Manifest = {
   state: RunState;
   source: 'fixture' | 'gemini';
   topic?: string;
-  /** Wanted length; QA accepts roughly +/-20%. Absent = the default 60-90 s range. */
-  targetSeconds?: number;
+  /** Length that was picked. Absent = 60. */
+  targetSeconds?: TargetSeconds;
+  /** The run this one was revised from. */
+  parentRunId?: string;
+  /** Voice last used, so later runs keep the same narrator. */
+  speech?: SpeechChoice;
   planHash: string;
   stages: Record<string, { status: 'done' | 'failed'; at: string; detail?: string }>;
 };
@@ -56,6 +62,12 @@ export class Run {
   async init() {
     await mkdir(path.join(this.publicDir, 'audio'), { recursive: true });
     await mkdir(this.file('alignment'), { recursive: true });
+  }
+
+  /** Copy another run's audio and timings, so unchanged scenes are not voiced again. */
+  async copySpeechFrom(source: Run) {
+    await cp(source.publicDir, this.publicDir, { recursive: true });
+    await cp(source.file('alignment'), this.file('alignment'), { recursive: true });
   }
 
   exists() {

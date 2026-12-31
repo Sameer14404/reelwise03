@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import type { TargetSeconds } from '../contracts/length';
 import type { Plan } from '../contracts/plan';
 import type { SceneSpeech } from '../contracts/timeline';
 import { probeMedia } from './media/ffprobe';
@@ -7,12 +8,9 @@ import { renderTimeline } from '../render/render';
 import { compileTimeline } from './timing/compile';
 import { hashOf, Run } from './run-store';
 
-export const MIN_SECONDS = 60;
-export const MAX_SECONDS = 90;
-
-export function durationRange(targetSeconds?: number): [number, number] {
-  if (!targetSeconds) return [MIN_SECONDS, MAX_SECONDS];
-  return [Math.round(targetSeconds * 0.8), Math.round(targetSeconds * 1.2)];
+/** Finished videos may be 15% shorter or longer than the length that was picked. */
+export function durationRange(target: TargetSeconds = 60): [number, number] {
+  return [target * 0.85, target * 1.15];
 }
 
 /** Speech is cached per scene: unchanged narration + same voice = no new API call. */

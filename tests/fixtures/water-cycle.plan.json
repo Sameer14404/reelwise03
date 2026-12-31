@@ -1,0 +1,288 @@
+{
+  "schemaVersion": 1,
+  "title": "How the water cycle works",
+  "audience": "Curious beginners, age 12 and up",
+  "learningObjective": "Explain the four stages of the water cycle and why heat drives it.",
+  "voicePreset": "default",
+  "scenes": [
+    {
+      "id": "hook",
+      "kicker": "The water cycle",
+      "narration": "Every drop of rain you have ever felt has fallen before. Let's see how the same water keeps moving around our planet.",
+      "visual": {
+        "component": "title",
+        "heading": "Where does rain come from?",
+        "subheading": "The same water, used again and again",
+        "icon": "rain"
+      },
+      "events": [
+        {
+          "targetId": "subheading",
+          "action": "reveal",
+          "cue": {
+            "phrase": "the same water",
+            "occurrence": 1
+          },
+          "offsetMs": 0
+        }
+      ]
+    },
+    {
+      "id": "oceans",
+      "kicker": "Where it starts",
+      "narration": "Almost all of Earth's water, about ninety seven percent, sits in the oceans. That is where our journey begins.",
+      "visual": {
+        "component": "bigStat",
+        "value": 97,
+        "suffix": "%",
+        "label": "of Earth's water is in the oceans",
+        "icon": "waves"
+      },
+      "events": [
+        {
+          "targetId": "value",
+          "action": "reveal",
+          "cue": {
+            "phrase": "ninety seven percent",
+            "occurrence": 1
+          },
+          "offsetMs": 0
+        },
+        {
+          "targetId": "label",
+          "action": "reveal",
+          "cue": {
+            "phrase": "sits in the oceans",
+            "occurrence": 1
+          },
+          "offsetMs": 0
+        }
+      ]
+    },
+    {
+      "id": "four-steps",
+      "kicker": "Four steps",
+      "narration": "The cycle has four steps. First, evaporation. The sun heats the ocean, and water rises as invisible vapour. Second, condensation. High in the cool sky, the vapour turns into tiny droplets that form clouds. Third, precipitation. When the droplets grow heavy, they fall as rain or snow. Fourth, collection. The water gathers in rivers, lakes and oceans.",
+      "visual": {
+        "component": "cycle",
+        "center": "Water cycle",
+        "steps": [
+          {
+            "id": "evaporation",
+            "label": "Evaporation",
+            "icon": "sun"
+          },
+          {
+            "id": "condensation",
+            "label": "Condensation",
+            "icon": "cloud"
+          },
+          {
+            "id": "precipitation",
+            "label": "Precipitation",
+            "icon": "rain"
+          },
+          {
+            "id": "collection",
+            "label": "Collection",
+            "icon": "waves"
+          }
+        ]
+      },
+      "events": [
+        {
+          "targetId": "evaporation",
+          "action": "reveal",
+          "cue": {
+            "phrase": "evaporation",
+            "occurrence": 1
+          },
+          "offsetMs": -150
+        },
+        {
+          "targetId": "condensation",
+          "action": "reveal",
+          "cue": {
+            "phrase": "condensation",
+            "occurrence": 1
+          },
+          "offsetMs": -150
+        },
+        {
+          "targetId": "precipitation",
+          "action": "reveal",
+          "cue": {
+            "phrase": "precipitation",
+            "occurrence": 1
+          },
+          "offsetMs": -150
+        },
+        {
+          "targetId": "collection",
+          "action": "reveal",
+          "cue": {
+            "phrase": "collection",
+            "occurrence": 1
+          },
+          "offsetMs": -150
+        },
+        {
+          "targetId": "evaporation",
+          "action": "emphasize",
+          "cue": {
+            "phrase": "the sun heats",
+            "occurrence": 1
+          },
+          "offsetMs": 0
+        },
+        {
+          "targetId": "condensation",
+          "action": "emphasize",
+          "cue": {
+            "phrase": "form clouds",
+            "occurrence": 1
+          },
+          "offsetMs": 0
+        },
+        {
+          "targetId": "precipitation",
+          "action": "emphasize",
+          "cue": {
+            "phrase": "rain or snow",
+            "occurrence": 1
+          },
+          "offsetMs": 0
+        },
+        {
+          "targetId": "collection",
+          "action": "emphasize",
+          "cue": {
+            "phrase": "rivers, lakes",
+            "occurrence": 1
+          },
+          "offsetMs": 0
+        }
+      ]
+    },
+    {
+      "id": "heat-switch",
+      "kicker": "Heat is the switch",
+      "narration": "Heat is the switch. Warm water turns into light vapour that rises. Cool vapour turns back into liquid water that falls.",
+      "visual": {
+        "component": "comparison",
+        "left": {
+          "heading": "Vapour (gas)",
+          "points": [
+            "Light, rises up",
+            "Invisible in air"
+          ],
+          "icon": "cloud"
+        },
+        "right": {
+          "heading": "Liquid water",
+          "points": [
+            "Heavy, falls down",
+            "Fills rivers and seas"
+          ],
+          "icon": "droplet"
+        }
+      },
+      "events": [
+        {
+          "targetId": "left",
+          "action": "reveal",
+          "cue": {
+            "phrase": "light vapour",
+            "occurrence": 1
+          },
+          "offsetMs": 0
+        },
+        {
+          "targetId": "right",
+          "action": "reveal",
+          "cue": {
+            "phrase": "liquid water",
+            "occurrence": 1
+          },
+          "offsetMs": 0
+        }
+      ]
+    },
+    {
+      "id": "why-it-matters",
+      "kicker": "Why it matters",
+      "narration": "This cycle gives us fresh drinking water, it waters the crops we eat, and it drives the weather we see every day.",
+      "visual": {
+        "component": "list",
+        "heading": "The cycle gives us",
+        "items": [
+          {
+            "id": "drinking",
+            "label": "Fresh drinking water",
+            "icon": "droplet"
+          },
+          {
+            "id": "crops",
+            "label": "Water for our crops",
+            "icon": "sprout"
+          },
+          {
+            "id": "weather",
+            "label": "Everyday weather",
+            "icon": "wind"
+          }
+        ]
+      },
+      "events": [
+        {
+          "targetId": "drinking",
+          "action": "reveal",
+          "cue": {
+            "phrase": "drinking water",
+            "occurrence": 1
+          },
+          "offsetMs": 0
+        },
+        {
+          "targetId": "crops",
+          "action": "reveal",
+          "cue": {
+            "phrase": "crops",
+            "occurrence": 1
+          },
+          "offsetMs": 0
+        },
+        {
+          "targetId": "weather",
+          "action": "reveal",
+          "cue": {
+            "phrase": "weather",
+            "occurrence": 1
+          },
+          "offsetMs": 0
+        }
+      ]
+    },
+    {
+      "id": "takeaway",
+      "kicker": "Remember",
+      "narration": "So remember: the sun lifts water up, the cool sky turns it into clouds, and gravity brings it home. Then the cycle starts all over again.",
+      "visual": {
+        "component": "takeaway",
+        "text": "Sun lifts it. Sky cools it. Gravity brings it home.",
+        "icon": "recycle"
+      },
+      "events": [
+        {
+          "targetId": "text",
+          "action": "reveal",
+          "cue": {
+            "phrase": "the sun lifts",
+            "occurrence": 1
+          },
+          "offsetMs": 0
+        }
+      ]
+    }
+  ]
+}

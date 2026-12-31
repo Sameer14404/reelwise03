@@ -4,26 +4,31 @@ import { readFile } from 'node:fs/promises';
 import { parsePlan, type Plan } from '../src/contracts/plan';
 import { generate } from '../src/pipeline/generate';
 import { hashOf, newRunId, Run, type Manifest } from '../src/pipeline/run-store';
-import { GeminiPlanner } from '../src/providers/planner';
-import { ElevenLabsSpeech, MacSaySpeech, type SpeechProvider } from '../src/providers/speech';
+import { isTargetSeconds, type TargetSeconds } from '../src/contracts/length';
+import { GeminiPlanner, wordCount } from '../src/providers/planner';
+import { chooseSpeech, ElevenLabsSpeech, MacSaySpeech, type SpeechChoice, type SpeechProvider } from '../src/providers/speech';
 
 // Node 18 resolves "localhost" to IPv6 first; Remotion's local asset server listens on IPv4.
 dns.setDefaultResultOrder('ipv4first');
 
 const HELP = `
-Reelwise pipeline (Phase 1)
+Reelwise video pipeline
 
   npm run pipeline -- fixture
       Offline test: example plan + free macOS voice -> MP4. No API keys.
 
-  npm run pipeline -- plan --topic "How binary search works" [--seconds 30] [--audience "..."] [--notes file.md]
+  npm run pipeline -- plan --topic "How binary search works" [--seconds 30|60|90] [--audience "..."] [--notes file.md]
       Gemini writes a plan into a new run. Review runs/<id>/plan.json.
 
   npm run pipeline -- approve --run <id>
       Approve the current plan.json (records its hash).
 
   npm run pipeline -- generate --run <id> [--speech elevenlabs|say] [--voice male|female]
-      Voice -> timing -> render -> checks. Default speech: elevenlabs if a key is set, else say.
+      Voice -> timing -> render -> checks. Default: the voice this run or its source used,
+      else elevenlabs (male) if a key is set, else say.
+
+  npm run pipeline -- revise --run <id> --scene <scene-id> --request "Make the labels shorter"
+      Changes one scene in a new run. The old video stays, and unchanged scenes keep their audio.
 
   npm run pipeline -- status --run <id>
 `;
@@ -53,8 +58,7 @@ function voiceId(voice: string | undefined): string {
   return need(v === 'male' ? 'ELEVENLABS_VOICE_ID_MALE' : 'ELEVENLABS_VOICE_ID_FEMALE');
 }
 
-function speechProvider(choice: string | undefined, voice?: string): SpeechProvider {
-  const pick = choice ?? (process.env.ELEVENLABS_API_KEY ? 'elevenlabs' : 'say');
+function speechProvider({ provider: pick, voice }: SpeechChoice): SpeechProvider {
   if (pick === 'say') return new MacSaySpeech(process.env.SAY_VOICE?.trim() || undefined);
   if (pick === 'elevenlabs') {
     return new ElevenLabsSpeech(
@@ -66,7 +70,9 @@ function speechProvider(choice: string | undefined, voice?: string): SpeechProvi
   throw new Error(`unknown --speech "${pick}" (use elevenlabs or say)`);
 }
 
-async function createRun(plan: Plan, source: Manifest['source'], topic?: string, targetSeconds?: number): Promise<Run> {
+const planner = () => new GeminiPlanner(need('GEMINI_API_KEY'), process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash');
+
+async function createRun(plan: Plan, source: Manifest['source'], topic?: string, targetSeconds?: TargetSeconds, parentRunId?: string): Promise<Run> {
   const run = new Run(newRunId());
   await run.init();
   const now = new Date().toISOString();
@@ -79,6 +85,7 @@ async function createRun(plan: Plan, source: Manifest['source'], topic?: string,
     source,
     topic,
     targetSeconds,
+    parentRunId,
     planHash: hashOf(plan),
     stages: {},
   } satisfies Manifest);
@@ -99,9 +106,19 @@ async function approve(run: Run) {
 }
 
 function summarize(plan: Plan) {
-  const words = plan.scenes.reduce((n, s) => n + s.narration.split(/\s+/).length, 0);
+  const words = wordCount(plan);
   console.log(`\n"${plan.title}" - ${plan.scenes.length} scenes, ${words} words (~${Math.round(words / 2.6)}s spoken)`);
   plan.scenes.forEach((s, i) => console.log(`  ${i + 1}. [${s.visual.component}] ${s.kicker}: ${s.narration.slice(0, 70)}...`));
+}
+
+/** Remembers the voice in the run, so a revision keeps the narrator and reuses the audio. */
+async function generateWith(run: Run, flags: { speech?: string; voice?: string }) {
+  const speech = chooseSpeech(flags, (await run.manifest()).speech, Boolean(process.env.ELEVENLABS_API_KEY));
+  const provider = speechProvider(speech);
+  await run.updateManifest((m) => {
+    m.speech = speech;
+  });
+  return generate(run, provider);
 }
 
 function report(run: Run, qa: Awaited<ReturnType<typeof generate>>) {
@@ -115,27 +132,45 @@ async function main() {
   const { command, flags } = args(process.argv.slice(2));
   switch (command) {
     case 'fixture': {
-      const raw = JSON.parse(await readFile('examples/water-cycle.plan.json', 'utf8'));
+      const raw = JSON.parse(await readFile('tests/fixtures/water-cycle.plan.json', 'utf8'));
       const parsed = parsePlan(raw);
       if (!parsed.ok) throw new Error(`fixture plan invalid:\n- ${parsed.issues.join('\n- ')}`);
       const run = await createRun(parsed.plan, 'fixture', parsed.plan.title);
       console.log(`Run ${run.id} (fixture, auto-approved)`);
       summarize(parsed.plan);
       await approve(run);
-      report(run, await generate(run, speechProvider(flags.speech ?? 'say', flags.voice)));
+      report(run, await generateWith(run, { speech: flags.speech ?? 'say', voice: flags.voice }));
       return;
     }
     case 'plan': {
       if (!flags.topic) throw new Error('--topic is required');
-      const planner = new GeminiPlanner(need('GEMINI_API_KEY'), process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash');
       const notes = flags.notes ? await readFile(flags.notes, 'utf8') : undefined;
       console.log('Planning with Gemini...');
-      const seconds = Number(flags.seconds ?? 75);
-      if (!Number.isFinite(seconds) || seconds < 20 || seconds > 90) throw new Error('--seconds must be between 20 and 90');
-      const plan = await planner.plan({ topic: flags.topic, audience: flags.audience, notes, voicePreset: 'default', targetSeconds: seconds });
+      const seconds = Number(flags.seconds ?? 60);
+      if (!isTargetSeconds(seconds)) throw new Error('--seconds must be 30, 60 or 90');
+      const plan = await planner().plan({ topic: flags.topic, audience: flags.audience, notes, voicePreset: 'default', targetSeconds: seconds });
       const run = await createRun(plan, 'gemini', flags.topic, seconds);
       summarize(plan);
       console.log(`\nReview ${run.file('plan.json')}, edit it if you like, then:\n  npm run pipeline -- approve --run ${run.id}`);
+      return;
+    }
+    case 'revise': {
+      if (!flags.scene || !flags.request) throw new Error('--scene and --request are required');
+      const source = new Run(need2(flags.run));
+      const before = await source.readJson<Plan>('plan.json');
+      const { topic, targetSeconds, speech } = await source.manifest();
+      console.log(`Changing scene "${flags.scene}" with Gemini...`);
+      const plan = await planner().reviseScene(before, flags.scene, flags.request, targetSeconds ?? 60);
+      const run = await createRun(plan, 'gemini', topic, targetSeconds, source.id);
+      await run.copySpeechFrom(source);
+      await run.updateManifest((m) => {
+        m.speech = speech;
+      });
+      const was = before.scenes.find((s) => s.id === flags.scene)!;
+      const now = plan.scenes.find((s) => s.id === flags.scene)!;
+      console.log(`Voice for this scene: ${was.narration === now.narration ? 'unchanged, will be reused' : 'changed, will be made again'}`);
+      console.log(JSON.stringify(now, null, 2));
+      console.log(`\nReview ${run.file('plan.json')}, then:\n  npm run pipeline -- approve --run ${run.id}`);
       return;
     }
     case 'approve': {
@@ -144,7 +179,7 @@ async function main() {
     }
     case 'generate': {
       const run = new Run(need2(flags.run));
-      report(run, await generate(run, speechProvider(flags.speech, flags.voice)));
+      report(run, await generateWith(run, flags));
       return;
     }
     case 'status': {

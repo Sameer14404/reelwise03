@@ -3,7 +3,9 @@ import type { SceneSpeech, Timeline, TimelineScene } from '../../contracts/timel
 import { AlignmentError, validateAlignment, wordsFromAlignment } from './align';
 import { groupCaptions } from './captions';
 
-export const COMPILER_VERSION = '1';
+export const COMPILER_VERSION = '3';
+
+const OPENING_FRAMES = 6;
 
 export type CompileOptions = {
   fps?: number;
@@ -43,6 +45,16 @@ export function compileTimeline(plan: Plan, speech: Map<string, SceneSpeech>, op
       return { targetId: e.targetId, action: e.action, frame };
     });
 
+    // Never open on an empty screen: the first element appears with the scene.
+    // Big numbers and searches already show something, and must wait for their cue.
+    // So does a heading without a cue of its own, so nothing needs to come early there.
+    const showsHeading = 'heading' in scene.visual && !events.some((e) => e.targetId === 'heading' && e.action === 'reveal');
+    if (scene.visual.component !== 'bigStat' && scene.visual.component !== 'search' && !showsHeading) {
+      const reveals = events.filter((e) => e.action === 'reveal');
+      const firstReveal = reveals.reduce<(typeof reveals)[number] | null>((a, b) => (!a || b.frame < a.frame ? b : a), null);
+      if (firstReveal) firstReveal.frame = Math.min(firstReveal.frame, OPENING_FRAMES);
+    }
+
     const words = wordsFromAlignment(s.text, s.alignment);
     const compiled: TimelineScene = {
       id: scene.id,
@@ -51,6 +63,7 @@ export function compileTimeline(plan: Plan, speech: Map<string, SceneSpeech>, op
       durationFrames,
       audioSrc: s.audioSrc,
       visual: scene.visual,
+      ...(scene.largeText && { largeText: true }),
       events,
       captions: groupCaptions(words, fps, durationFrames),
     };

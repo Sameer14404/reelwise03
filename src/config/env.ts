@@ -8,6 +8,13 @@ const groups = {
   auth: z.object({ BETTER_AUTH_SECRET: required.min(32), BETTER_AUTH_URL: z.string().url() }),
   planner: z.object({ GEMINI_API_KEY: required, GEMINI_MODEL: required }),
   speech: z.object({ ELEVENLABS_API_KEY: required, ELEVENLABS_MODEL: required }),
+  instagram: z.object({
+    META_APP_ID: required,
+    META_APP_SECRET: required,
+    META_LOGIN_CONFIG_ID: required,
+    INSTAGRAM_TOKEN_KEY: required.refine((key) => Buffer.from(key, 'base64').length === 32, '32 bytes in base64'),
+  }),
+  media: z.object({ CLOUDINARY_CLOUD_NAME: required, CLOUDINARY_API_KEY: required, CLOUDINARY_API_SECRET: required }),
   storage: z.object({
     R2_ACCOUNT_ID: required,
     R2_ACCESS_KEY_ID: required,

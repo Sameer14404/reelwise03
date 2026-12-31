@@ -14,6 +14,15 @@ export interface SpeechProvider {
   speak(req: SpeechRequest): Promise<SceneSpeech>;
 }
 
+export type SpeechChoice = { provider: string; voice?: string };
+
+/** Flags win, then what the run used before, then ElevenLabs if there is a key. */
+export function chooseSpeech(flags: { speech?: string; voice?: string }, saved: SpeechChoice | undefined, hasKey: boolean): SpeechChoice {
+  // Asking for a voice means ElevenLabs: the offline one has no male or female choice.
+  const provider = flags.speech ?? (flags.voice ? undefined : saved?.provider) ?? (hasKey ? 'elevenlabs' : 'say');
+  return provider === 'elevenlabs' ? { provider, voice: (flags.voice ?? saved?.voice ?? 'male').toLowerCase() } : { provider };
+}
+
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 
 /** Real voice + measured character timings from ElevenLabs. */
@@ -35,6 +44,7 @@ export class ElevenLabsSpeech implements SpeechProvider {
       method: 'POST',
       headers: { 'xi-api-key': this.apiKey, 'Content-Type': 'application/json' },
       body: JSON.stringify({ text, model_id: this.model }),
+      signal: AbortSignal.timeout(120_000),
     });
     if (!res.ok) {
       const body = (await res.text()).slice(0, 300);
